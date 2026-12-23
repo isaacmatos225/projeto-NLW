@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { ChangeEvent, FormEvent, useState } from 'react'
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react'
 
 interface NewNoteCardProps {
   onNoteCreated: (content: string) => void
@@ -40,7 +40,14 @@ export function NewNoteCard({ onNoteCreated }: NewNoteCardProps) {
   const [shouldShowOnboarding, setShouldShowOnboarding] = useState(true)
   const [content, setContent] = useState('')
   const [isRecording, setIsRecording] = useState(false)
-  const [recognition, setRecognition] = useState<SpeechRecognition | null>(null)
+  const recognitionRef = useRef<SpeechRecognition | null>(null)
+
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.stop()
+      recognitionRef.current = null
+    }
+  }, [])
 
   function handleStartEditor() {
     setShouldShowOnboarding(false)
@@ -88,33 +95,44 @@ export function NewNoteCard({ onNoteCreated }: NewNoteCardProps) {
     recognition.interimResults = true
 
     recognition.onresult = (event) => {
-      const transcription = Array.from(event.results).reduce(
-        (text, result) => text.concat(result[0].transcript),
-        '',
-      )
+      const transcription = Array.from(event.results)
+        .map((result) => result[0].transcript.trim())
+        .filter(Boolean)
+        .join(' ')
 
       setContent(transcription)
     }
 
     recognition.onerror = () => {
       setIsRecording(false)
+      recognitionRef.current = null
     }
 
     recognition.onend = () => {
       setIsRecording(false)
+      recognitionRef.current = null
     }
 
-    setRecognition(recognition)
+    recognitionRef.current = recognition
     recognition.start()
   }
 
   function handleStopRecording() {
     setIsRecording(false)
-    recognition?.stop()
+    recognitionRef.current?.stop()
+    recognitionRef.current = null
+  }
+
+  function handleOpenChange(isOpen: boolean) {
+    if (!isOpen) {
+      handleStopRecording()
+    }
+
+    setOpen(isOpen)
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
+    <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <Dialog.Trigger className="rounded-md bg-slate-700 p-5 space-y-3 text-left outline-none hover:ring-2 hover:ring-slate-500 focus-visible:ring-2 focus-visible:ring-lime-400">
         <span className="text-sm font-medium text-slate-200">Adicionar Nota</span>
         <p className="text-sm leading-6 text-slate-400">

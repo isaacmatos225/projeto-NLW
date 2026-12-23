@@ -7,7 +7,7 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'sans-sarif']//isso é uma array que foi formada para caso nao seja possivel font Inter use a sarif  
+        sans: ['Inter', 'sans-serif']//isso é uma array que foi formada para caso nao seja possivel font Inter use a sans-serif  
       },
     },
   },

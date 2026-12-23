@@ -14,11 +14,43 @@ export function App() {
   const [notes, setNotes] = useState<Note[]>(() => {
     const notesOnStorage = localStorage.getItem('notes')
 
-    if (notesOnStorage) {
-      return JSON.parse(notesOnStorage)
+    if (!notesOnStorage) {
+      return []
     }
 
-    return []
+    try {
+      const parsed: unknown = JSON.parse(notesOnStorage)
+
+      if (!Array.isArray(parsed)) {
+        return []
+      }
+
+      return parsed
+        .filter(
+          (note): note is { id: string; date: string | number; content: string } => {
+            if (typeof note !== 'object' || note === null) {
+              return false
+            }
+
+            const candidate = note as Record<string, unknown>
+
+            return (
+              typeof candidate.id === 'string' &&
+              typeof candidate.content === 'string' &&
+              (typeof candidate.date === 'string' ||
+                typeof candidate.date === 'number') &&
+              !Number.isNaN(new Date(candidate.date).getTime())
+            )
+          },
+        )
+        .map((note) => ({
+          id: note.id,
+          content: note.content,
+          date: new Date(note.date),
+        }))
+    } catch {
+      return []
+    }
   })
 
   const [search, setSearch] = useState('')
@@ -65,7 +97,10 @@ export function App() {
     <div className="mx-auto max-w-6xl my-6 space-y-6 px-4 sm:my-12 sm:px-5">
       <img src={logo} alt="NLW Espert" />
 
-      <form className="w-full">
+      <form
+        className="w-full"
+        onSubmit={(event) => event.preventDefault()}
+      >
         <input
           type="text"
           placeholder="Busque em suas notas..."
