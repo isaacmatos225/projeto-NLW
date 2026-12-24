@@ -45,6 +45,7 @@ export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
     const [title, setTitle] = useState('')
     const [content, setContent] = useState('')
     const [isRecording, setIsRecording] = useState(false)
+    const [creationMode, setCreationMode] = useState<'text' | 'audio' | null>(null)
     const [recordingError, setRecordingError] = useState<string | null>(null)
     const recognitionRef = useRef<SpeechRecognition | null>(null)
     const baseContentBeforeRecordingRef = useRef('')
@@ -76,6 +77,7 @@ export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
     }, [])
 
     function handleStartEditor() {
+      setCreationMode('text')
       setRecordingError(null)
       setShouldShowOnboarding(false)
     }
@@ -120,6 +122,7 @@ export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
       setContent('')
       setRecordingError(null)
       setShouldShowOnboarding(true)
+      setCreationMode(null)
       baseContentBeforeRecordingRef.current = ''
       hasCapturedSpeechRef.current = false
     }
@@ -131,6 +134,8 @@ export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
     }
 
     function handleStartRecording() {
+      setCreationMode('audio')
+
       const SpeechRecognitionAPI =
         window.SpeechRecognition || window.webkitSpeechRecognition
 
@@ -242,7 +247,7 @@ export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
                   Adicionar nota
                 </Dialog.Title>
 
-                {!shouldShowOnboarding && !isRecording && (
+                {creationMode === 'audio' && !shouldShowOnboarding && !isRecording && (
                   <button
                     type="button"
                     onClick={handleStartRecording}
