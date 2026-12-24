@@ -12,7 +12,7 @@ Aplicação web de notas rápidas criada durante o NLW Expert, com suporte a cri
 - Buscar notas por título ou conteúdo instantaneamente, ignorando acentos e maiúsculas/minúsculas, com contador de resultados, atalho `Esc` e botão para limpar a busca.
 - Apagar notas com **multi-desfazer** (desfazer uma por uma ou todas), barra de contagem regressiva, pausa ao passar o mouse/focar e gerenciamento de foco por teclado.
 - Salvamento automático no `localStorage` com validação contra dados corrompidos, deduplicação de IDs, aviso visível em caso de erro de armazenamento e sincronização entre abas.
-- Exportar e importar backup das notas em formato **JSON**.
+- Exportar notas como **Listagem (`.txt`)**, **PDF (`.pdf`)**, **Excel (`.xlsx`)** ou **Backup (`.json`)**, e importar backups JSON.
 - Navegação acessível por teclado, HTML semântico e leitores de tela (`@radix-ui/react-dialog`).
 
 ## Tecnologias
@@ -23,6 +23,8 @@ Aplicação web de notas rápidas criada durante o NLW Expert, com suporte a cri
 - [Tailwind CSS](https://tailwindcss.com/)
 - [Radix UI Dialog](https://www.radix-ui.com/primitives/docs/components/dialog)
 - [date-fns](https://date-fns.org/)
+- [jsPDF](https://github.com/parallax/jsPDF)
+- [SheetJS (xlsx)](https://sheetjs.com/)
 
 ## Como rodar localmente
 
@@ -59,6 +61,7 @@ src/
 │   └── logo-nlw-expert.svg
 ├── components/
 │   ├── delete-undo-toast.tsx
+│   ├── export-menu.tsx
 │   ├── new-note-card.tsx
 │   ├── note-card.tsx
 │   ├── note-dialog-shell.tsx
@@ -68,6 +71,7 @@ src/
 │   └── speech-recognition.d.ts
 ├── utils/
 │   ├── date.ts
+│   ├── notes-export.ts
 │   ├── notes-storage.ts
 │   └── search.ts
 ├── app.tsx

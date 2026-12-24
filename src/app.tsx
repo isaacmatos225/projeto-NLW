@@ -1,10 +1,17 @@
 import { ChangeEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
 import logo from './assets/logo-nlw-expert.svg'
 import { DeleteUndoToast } from './components/delete-undo-toast'
+import { ExportFormat, ExportMenu } from './components/export-menu'
 import { NewNoteCard, NewNoteCardHandle } from './components/new-note-card'
 import { NoteCard } from './components/note-card'
 import { QuickAddFab } from './components/quick-add-fab'
 import { Note } from './types/note'
+import {
+  exportNotesAsExcel,
+  exportNotesAsJson,
+  exportNotesAsList,
+  exportNotesAsPdf,
+} from './utils/notes-export'
 import {
   NOTES_STORAGE_KEY,
   createNoteId,
@@ -12,7 +19,6 @@ import {
   mergeImportedNotes,
   parseNotes,
   saveNotesToStorage,
-  serializeNotesForExport,
 } from './utils/notes-storage'
 import { matchesNoteSearch, normalizeSearchText } from './utils/search'
 
@@ -32,6 +38,7 @@ export function App() {
   const [storageError, setStorageError] = useState<string | null>(null)
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null)
   const [isImportError, setIsImportError] = useState(false)
+  const [isExporting, setIsExporting] = useState(false)
 
   const hasMountedRef = useRef(false)
   const notesRef = useRef<Note[]>(notes)
@@ -214,23 +221,37 @@ export function App() {
     searchInputRef.current?.focus()
   }
 
-  function handleExportNotes() {
+  async function handleExportNotes(format: ExportFormat) {
     if (notes.length === 0) {
       showFeedback('Não há notas para exportar.')
       return
     }
 
-    const blob = new Blob([serializeNotesForExport(notes)], {
-      type: 'application/json',
-    })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    const dateStamp = new Date().toISOString().slice(0, 10)
-    link.href = url
-    link.download = `expert-notes-backup-${dateStamp}.json`
-    link.click()
-    URL.revokeObjectURL(url)
-    showFeedback('Backup exportado em JSON.')
+    setIsExporting(true)
+    try {
+      switch (format) {
+        case 'listagem':
+          exportNotesAsList(notes)
+          showFeedback('Listagem exportada em TXT.')
+          break
+        case 'pdf':
+          await exportNotesAsPdf(notes)
+          showFeedback('Listagem exportada em PDF.')
+          break
+        case 'excel':
+          await exportNotesAsExcel(notes)
+          showFeedback('Listagem exportada em Excel.')
+          break
+        case 'json':
+          exportNotesAsJson(notes)
+          showFeedback('Backup exportado em JSON.')
+          break
+      }
+    } catch {
+      showFeedback('Não foi possível exportar as notas. Tente novamente.', true)
+    } finally {
+      setIsExporting(false)
+    }
   }
 
   function handleImportClick() {
@@ -303,14 +324,11 @@ export function App() {
             Importar
           </button>
 
-          <button
-            type="button"
-            onClick={handleExportNotes}
+          <ExportMenu
             disabled={notes.length === 0}
-            className="rounded-md border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 outline-none hover:bg-slate-800 hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-lime-400 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            Exportar
-          </button>
+            isExporting={isExporting}
+            onSelectFormat={handleExportNotes}
+          />
         </div>
       </header>
 
@@ -352,7 +370,7 @@ export function App() {
             <p>{storageError}</p>
             <button
               type="button"
-              onClick={handleExportNotes}
+              onClick={() => handleExportNotes('json')}
               className="shrink-0 rounded px-2 py-1 text-xs font-semibold text-red-100 underline outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-red-300"
             >
               Exportar backup
