@@ -134,7 +134,7 @@ export function NewNoteCard({ onNoteCreated }: NewNoteCardProps) {
   return (
     <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <Dialog.Trigger className="rounded-md bg-slate-700 p-5 space-y-3 text-left outline-none hover:ring-2 hover:ring-slate-500 focus-visible:ring-2 focus-visible:ring-lime-400">
-        <span className="text-sm font-medium text-slate-200">Adicionar Nota</span>
+        <span className="text-sm font-medium text-slate-200">Clique para adicionar uma Nota</span>
         <p className="text-sm leading-6 text-slate-400">
           Grave uma nota em áudio que será convertida para texto automaticamente.
         </p>
@@ -152,9 +152,9 @@ export function NewNoteCard({ onNoteCreated }: NewNoteCardProps) {
 
           <form onSubmit={handleSaveNote} className="flex-1 flex flex-col">
             <div className="flex flex-1 flex-col gap-3 p-5">
-              <span className="text-sm font-medium text-slate-300">
+              <Dialog.Title className="text-sm font-medium text-slate-300">
                 Adicionar nota
-              </span>
+              </Dialog.Title>
 
               {shouldShowOnboarding ? (
                 <p className="text-sm leading-6 text-slate-400">

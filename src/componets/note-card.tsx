@@ -35,9 +35,9 @@ export function NoteCard({ note, onNoteDeleted }: NoteCardProps) {
             </Dialog.Close>
 
             <div className="flex flex-1 flex-col gap-3 p-5 overflow-y-auto">
-              <span className="text-sm font-medium text-slate-300">
+              <Dialog.Title className="text-sm font-medium text-slate-300">
                 {formatDistanceToNow(note.date, { locale:ptBR, addSuffix: true } )} {/* "note.date" mostra a data mais proxima. "locale" é um objeto que tranfoma em português. "addSuffix" coloca o prefixo 'Há' */}
-              </span>
+              </Dialog.Title>
               <p className="text-sm leading-6 text-slate-400 whitespace-pre-wrap">
                 {note.content}
               </p>
