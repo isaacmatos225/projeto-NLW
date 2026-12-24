@@ -6,12 +6,13 @@ Aplicação web de notas rápidas criada durante o NLW Expert, com suporte a cri
 
 ## Funcionalidades
 
-- Criar notas digitando texto ou gravando áudio com transcrição em tempo real (`pt-BR`).
-- Buscar notas instantaneamente com botão para limpar a busca.
-- Visualizar notas completas em modal com suporte a quebras de linha e rolagem interna.
-- Apagar notas com opção de **Desfazer** por 5 segundos.
-- Salvamento automático no `localStorage` do navegador (com validação contra dados corrompidos).
-- Navegação acessível por teclado e leitores de tela (`@radix-ui/react-dialog`).
+- Criar notas digitando texto (`Ctrl/Cmd + Enter` para salvar) ou gravando áudio com transcrição em tempo real (`pt-BR`), inclusive retomando a gravação sem apagar o texto já digitado.
+- Editar e copiar notas existentes diretamente no modal, exibindo data relativa e data/hora completa.
+- Buscar notas instantaneamente ignorando acentos e maiúsculas/minúsculas, com contador de resultados, atalho `Esc` e botão para limpar a busca.
+- Apagar notas com **multi-desfazer** (desfazer uma por uma ou todas), barra de contagem regressiva, pausa ao passar o mouse/focar e gerenciamento de foco por teclado.
+- Salvamento automático no `localStorage` com validação contra dados corrompidos, deduplicação de IDs, aviso visível em caso de erro de armazenamento e sincronização entre abas.
+- Exportar e importar backup das notas em formato **JSON**.
+- Navegação acessível por teclado, HTML semântico e leitores de tela (`@radix-ui/react-dialog`).
 
 ## Tecnologias
 
@@ -56,10 +57,17 @@ src/
 ├── assets/
 │   └── logo-nlw-expert.svg
 ├── components/
+│   ├── delete-undo-toast.tsx
 │   ├── new-note-card.tsx
-│   └── note-card.tsx
+│   ├── note-card.tsx
+│   └── note-dialog-shell.tsx
 ├── types/
-│   └── note.ts
+│   ├── note.ts
+│   └── speech-recognition.d.ts
+├── utils/
+│   ├── date.ts
+│   ├── notes-storage.ts
+│   └── search.ts
 ├── app.tsx
 ├── index.css
 └── main.tsx

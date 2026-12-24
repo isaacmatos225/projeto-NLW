@@ -1,88 +1,101 @@
-import { ChangeEvent, useEffect, useRef, useState } from 'react'
+import { ChangeEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
 import logo from './assets/logo-nlw-expert.svg'
+import { DeleteUndoToast } from './components/delete-undo-toast'
 import { NewNoteCard } from './components/new-note-card'
 import { NoteCard } from './components/note-card'
 import { Note } from './types/note'
+import {
+  NOTES_STORAGE_KEY,
+  createNoteId,
+  loadNotesFromStorage,
+  mergeImportedNotes,
+  parseNotes,
+  saveNotesToStorage,
+  serializeNotesForExport,
+} from './utils/notes-storage'
+import { matchesNoteSearch, normalizeSearchText } from './utils/search'
 
 interface DeletedNoteState {
   note: Note
   index: number
 }
 
-function loadNotesFromStorage(): Note[] {
-  try {
-    const notesOnStorage = localStorage.getItem('notes')
-
-    if (!notesOnStorage) {
-      return []
-    }
-
-    const parsed: unknown = JSON.parse(notesOnStorage)
-
-    if (!Array.isArray(parsed)) {
-      return []
-    }
-
-    return parsed
-      .filter(
-        (note): note is { id: string; date: string | number; content: string } => {
-          if (typeof note !== 'object' || note === null) {
-            return false
-          }
-
-          const candidate = note as Record<string, unknown>
-
-          return (
-            typeof candidate.id === 'string' &&
-            typeof candidate.content === 'string' &&
-            (typeof candidate.date === 'string' ||
-              typeof candidate.date === 'number') &&
-            !Number.isNaN(new Date(candidate.date).getTime())
-          )
-        },
-      )
-      .map((note) => ({
-        id: note.id,
-        content: note.content,
-        date: new Date(note.date),
-      }))
-  } catch {
-    return []
-  }
-}
+const UNDO_TIMEOUT_MS = 6000
 
 export function App() {
   const [notes, setNotes] = useState<Note[]>(loadNotesFromStorage)
   const [search, setSearch] = useState('')
-  const [deletedNote, setDeletedNote] = useState<DeletedNoteState | null>(null)
-  const undoTimeoutRef = useRef<number | null>(null)
+  const [deletedHistory, setDeletedHistory] = useState<DeletedNoteState[]>([])
+  const [undoResetToken, setUndoResetToken] = useState(0)
+  const [undoFocusTrigger, setUndoFocusTrigger] = useState(0)
+  const [storageError, setStorageError] = useState<string | null>(null)
+  const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null)
+  const [isImportError, setIsImportError] = useState(false)
+
+  const hasMountedRef = useRef(false)
+  const notesRef = useRef<Note[]>(notes)
+  const deletedHistoryRef = useRef<DeletedNoteState[]>(deletedHistory)
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const feedbackTimeoutRef = useRef<number | null>(null)
+
+  notesRef.current = notes
+  deletedHistoryRef.current = deletedHistory
+
+  const showFeedback = useCallback((message: string, isError = false) => {
+    setFeedbackMessage(message)
+    setIsImportError(isError)
+
+    if (feedbackTimeoutRef.current !== null) {
+      window.clearTimeout(feedbackTimeoutRef.current)
+    }
+
+    feedbackTimeoutRef.current = window.setTimeout(() => {
+      setFeedbackMessage(null)
+      feedbackTimeoutRef.current = null
+    }, 3500)
+  }, [])
 
   useEffect(() => {
-    try {
-      localStorage.setItem('notes', JSON.stringify(notes))
-    } catch {
-      // Ignora erro caso o navegador bloqueie ou lote o localStorage.
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true
+      return
+    }
+
+    const saved = saveNotesToStorage(notes)
+    if (!saved) {
+      setStorageError(
+        'Não foi possível salvar suas notas no navegador. O armazenamento pode estar bloqueado ou cheio.',
+      )
+    } else {
+      setStorageError(null)
     }
   }, [notes])
 
   useEffect(() => {
+    function handleStorageSync(event: StorageEvent) {
+      if (event.key !== NOTES_STORAGE_KEY && event.key !== null) {
+        return
+      }
+
+      setNotes(loadNotesFromStorage())
+    }
+
+    window.addEventListener('storage', handleStorageSync)
+    return () => window.removeEventListener('storage', handleStorageSync)
+  }, [])
+
+  useEffect(() => {
     return () => {
-      if (undoTimeoutRef.current !== null) {
-        window.clearTimeout(undoTimeoutRef.current)
+      if (feedbackTimeoutRef.current !== null) {
+        window.clearTimeout(feedbackTimeoutRef.current)
       }
     }
   }, [])
 
-  function clearUndoTimer() {
-    if (undoTimeoutRef.current !== null) {
-      window.clearTimeout(undoTimeoutRef.current)
-      undoTimeoutRef.current = null
-    }
-  }
-
   function onNoteCreated(content: string) {
     const newNote: Note = {
-      id: crypto.randomUUID(),
+      id: createNoteId(),
       date: new Date(),
       content,
     }
@@ -90,154 +103,326 @@ export function App() {
     setNotes((prevNotes) => [newNote, ...prevNotes])
   }
 
-  function onNoteDeleted(id: string) {
-    const index = notes.findIndex((note) => note.id === id)
-    if (index === -1) return
-
-    const noteToDelete = notes[index]
-    setNotes((prevNotes) => prevNotes.filter((note) => note.id !== id))
-
-    clearUndoTimer()
-    setDeletedNote({ note: noteToDelete, index })
-
-    undoTimeoutRef.current = window.setTimeout(() => {
-      setDeletedNote(null)
-      undoTimeoutRef.current = null
-    }, 5000)
+  function onNoteUpdated(id: string, content: string) {
+    setNotes((prevNotes) =>
+      prevNotes.map((note) =>
+        note.id === id
+          ? { ...note, content, updatedAt: new Date() }
+          : note,
+      ),
+    )
+    showFeedback('Nota atualizada.')
   }
 
-  function handleUndoDelete() {
-    if (!deletedNote) return
+  function onNoteDeleted(id: string) {
+    const currentNotes = notesRef.current
+    const index = currentNotes.findIndex((note) => note.id === id)
+    if (index === -1) return
 
-    clearUndoTimer()
-    const { note, index } = deletedNote
+    const noteToDelete = currentNotes[index]
+    setNotes((prevNotes) => prevNotes.filter((note) => note.id !== id))
+    setDeletedHistory((prevHistory) => [
+      ...prevHistory,
+      { note: noteToDelete, index },
+    ])
+    setUndoResetToken((token) => token + 1)
+    setUndoFocusTrigger((trigger) => trigger + 1)
+  }
+
+  function handleUndoLast() {
+    const currentHistory = deletedHistoryRef.current
+    if (currentHistory.length === 0) return
+
+    const lastDeleted = currentHistory[currentHistory.length - 1]
+    const remaining = currentHistory.slice(0, -1)
 
     setNotes((prevNotes) => {
-      if (prevNotes.some((item) => item.id === note.id)) {
+      if (prevNotes.some((item) => item.id === lastDeleted.note.id)) {
         return prevNotes
       }
 
       const nextNotes = [...prevNotes]
-      const targetIndex = Math.min(index, nextNotes.length)
-      nextNotes.splice(targetIndex, 0, note)
+      const targetIndex = Math.min(lastDeleted.index, nextNotes.length)
+      nextNotes.splice(targetIndex, 0, lastDeleted.note)
       return nextNotes
     })
 
-    setDeletedNote(null)
+    setDeletedHistory(remaining)
+    if (remaining.length > 0) {
+      setUndoResetToken((token) => token + 1)
+    } else {
+      showFeedback('Nota restaurada.')
+      searchInputRef.current?.focus()
+    }
   }
 
-  function handleDismissToast() {
-    clearUndoTimer()
-    setDeletedNote(null)
+  function handleUndoAll() {
+    const currentHistory = deletedHistoryRef.current
+    if (currentHistory.length === 0) return
+
+    const toRestore = [...currentHistory].reverse()
+    setNotes((prevNotes) => {
+      const nextNotes = [...prevNotes]
+      for (const item of toRestore) {
+        if (nextNotes.some((note) => note.id === item.note.id)) {
+          continue
+        }
+        const targetIndex = Math.min(item.index, nextNotes.length)
+        nextNotes.splice(targetIndex, 0, item.note)
+      }
+      return nextNotes
+    })
+
+    setDeletedHistory([])
+    showFeedback(
+      currentHistory.length === 1
+        ? 'Nota restaurada.'
+        : `${currentHistory.length} notas restauradas.`,
+    )
+    searchInputRef.current?.focus()
   }
+
+  const handleDismissUndo = useCallback((restoreFocus = false) => {
+    setDeletedHistory([])
+    if (restoreFocus) {
+      searchInputRef.current?.focus()
+    }
+  }, [])
 
   function handleSearch(event: ChangeEvent<HTMLInputElement>) {
     setSearch(event.target.value)
   }
 
-  function handleClearSearch() {
-    setSearch('')
+  function handleSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Escape' && search !== '') {
+      setSearch('')
+    }
   }
 
-  const normalizedSearch = search.trim().toLocaleLowerCase()
+  function handleClearSearch() {
+    setSearch('')
+    searchInputRef.current?.focus()
+  }
+
+  function handleExportNotes() {
+    if (notes.length === 0) {
+      showFeedback('Não há notas para exportar.')
+      return
+    }
+
+    const blob = new Blob([serializeNotesForExport(notes)], {
+      type: 'application/json',
+    })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    const dateStamp = new Date().toISOString().slice(0, 10)
+    link.href = url
+    link.download = `expert-notes-backup-${dateStamp}.json`
+    link.click()
+    URL.revokeObjectURL(url)
+    showFeedback('Backup exportado em JSON.')
+  }
+
+  function handleImportClick() {
+    fileInputRef.current?.click()
+  }
+
+  async function handleImportFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    try {
+      const raw = await file.text()
+      const imported = parseNotes(raw)
+
+      if (imported.length === 0) {
+        showFeedback('Nenhuma nota válida encontrada no arquivo.', true)
+        return
+      }
+
+      const { notes: mergedNotes, addedCount } = mergeImportedNotes(
+        notesRef.current,
+        imported,
+      )
+
+      setNotes(mergedNotes)
+      if (addedCount === 0) {
+        showFeedback('Todas as notas do arquivo já estavam salvas.')
+      } else {
+        showFeedback(
+          addedCount === 1
+            ? '1 nota importada.'
+            : `${addedCount} notas importadas.`,
+        )
+      }
+    } catch {
+      showFeedback('Arquivo inválido. Selecione um backup JSON válido.', true)
+    }
+  }
+
+  const normalizedSearch = normalizeSearchText(search)
   const filteredNotes =
     normalizedSearch !== ''
-      ? notes.filter((note) =>
-          note.content.toLocaleLowerCase().includes(normalizedSearch),
-        )
+      ? notes.filter((note) => matchesNoteSearch(note.content, normalizedSearch))
       : notes
 
   return (
     <div className="mx-auto max-w-6xl my-6 space-y-6 px-4 pb-20 sm:my-12 sm:px-5 sm:pb-12">
-      <img src={logo} alt="NLW Expert" />
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <img src={logo} alt="NLW Expert" />
+          <h1 className="sr-only">Expert Notes</h1>
+        </div>
 
-      <form
-        className="w-full flex items-center gap-3"
-        onSubmit={(event) => event.preventDefault()}
-      >
-        <input
-          type="text"
-          value={search}
-          placeholder="Busque em suas notas..."
-          aria-label="Busque em suas notas"
-          className="w-full bg-transparent text-2xl font-semibold tracking-tight outline-none placeholder:text-slate-500 sm:text-3xl"
-          onChange={handleSearch}
-        />
+        <div className="flex items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleImportFile}
+            className="hidden"
+            aria-label="Selecionar arquivo de backup JSON"
+          />
 
-        {search !== '' && (
           <button
             type="button"
-            onClick={handleClearSearch}
-            className="shrink-0 rounded-md px-2.5 py-1.5 text-sm font-medium text-slate-400 outline-none hover:bg-slate-800 hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-lime-400"
-            aria-label="Limpar busca"
+            onClick={handleImportClick}
+            className="rounded-md border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 outline-none hover:bg-slate-800 hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-lime-400"
           >
-            Limpar
+            Importar
           </button>
-        )}
-      </form>
 
-      <div className="h-px bg-slate-700" />
+          <button
+            type="button"
+            onClick={handleExportNotes}
+            disabled={notes.length === 0}
+            className="rounded-md border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 outline-none hover:bg-slate-800 hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-lime-400 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Exportar
+          </button>
+        </div>
+      </header>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 auto-rows-[200px] sm:gap-6 sm:auto-rows-[250px]">
-        <NewNoteCard onNoteCreated={onNoteCreated} />
+      <main className="space-y-6">
+        <form
+          className="w-full flex items-center gap-3"
+          onSubmit={(event) => event.preventDefault()}
+        >
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={search}
+            placeholder="Busque em suas notas..."
+            aria-label="Busque em suas notas"
+            className="w-full bg-transparent text-2xl font-semibold tracking-tight outline-none placeholder:text-slate-500 sm:text-3xl"
+            onChange={handleSearch}
+            onKeyDown={handleSearchKeyDown}
+          />
 
-        {filteredNotes.map((note) => (
-          <NoteCard key={note.id} note={note} onNoteDeleted={onNoteDeleted} />
-        ))}
-      </div>
-
-      {notes.length === 0 && (
-        <p className="text-sm text-slate-400">
-          Você ainda não tem notas salvas. Clique no card acima para criar sua primeira nota por áudio ou texto.
-        </p>
-      )}
-
-      {notes.length > 0 &&
-        normalizedSearch !== '' &&
-        filteredNotes.length === 0 && (
-          <div className="rounded-md border border-slate-700/80 bg-slate-800/50 p-5 text-sm text-slate-300 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p>
-              Nenhuma nota encontrada para{' '}
-              <span className="font-semibold text-slate-100">
-                “{search.trim()}”
-              </span>
-              .
-            </p>
+          {search !== '' && (
             <button
               type="button"
               onClick={handleClearSearch}
-              className="self-start rounded-md bg-slate-700 px-3 py-1.5 font-medium text-slate-100 outline-none hover:bg-slate-600 focus-visible:ring-2 focus-visible:ring-lime-400 sm:self-auto"
+              className="shrink-0 rounded-md px-2.5 py-1.5 text-sm font-medium text-slate-400 outline-none hover:bg-slate-800 hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-lime-400"
+              aria-label="Limpar busca"
             >
-              Limpar busca
+              Limpar
+            </button>
+          )}
+        </form>
+
+        <div className="h-px bg-slate-700" />
+
+        {storageError && (
+          <div
+            role="alert"
+            className="rounded-md border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm text-red-200 flex items-start justify-between gap-4"
+          >
+            <p>{storageError}</p>
+            <button
+              type="button"
+              onClick={handleExportNotes}
+              className="shrink-0 rounded px-2 py-1 text-xs font-semibold text-red-100 underline outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-red-300"
+            >
+              Exportar backup
             </button>
           </div>
         )}
 
-      {deletedNote && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-4 left-4 right-4 z-50 flex items-center justify-between gap-4 rounded-md border border-slate-700 bg-slate-800 px-4 py-3 text-sm text-slate-100 shadow-lg sm:bottom-6 sm:left-auto sm:right-6 sm:w-auto sm:min-w-[280px]"
-        >
-          <span>Nota apagada.</span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleUndoDelete}
-              className="rounded px-2 py-1 font-semibold text-lime-400 outline-none hover:bg-slate-700 focus-visible:ring-2 focus-visible:ring-lime-400"
-            >
-              Desfazer
-            </button>
-            <button
-              type="button"
-              onClick={handleDismissToast}
-              aria-label="Fechar aviso"
-              className="rounded px-1.5 py-1 text-slate-400 outline-none hover:bg-slate-700 hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-lime-400"
-            >
-              ×
-            </button>
-          </div>
+        {feedbackMessage && (
+          <p
+            role="status"
+            aria-live="polite"
+            className={`rounded-md border px-4 py-2.5 text-sm ${
+              isImportError
+                ? 'border-red-400/40 bg-red-500/10 text-red-200'
+                : 'border-lime-400/30 bg-lime-400/10 text-lime-200'
+            }`}
+          >
+            {feedbackMessage}
+          </p>
+        )}
+
+        {normalizedSearch !== '' && filteredNotes.length > 0 && (
+          <p className="text-xs text-slate-400">
+            {filteredNotes.length === 1
+              ? '1 nota encontrada.'
+              : `${filteredNotes.length} notas encontradas.`}
+          </p>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 auto-rows-[200px] sm:gap-6 sm:auto-rows-[250px]">
+          <NewNoteCard onNoteCreated={onNoteCreated} />
+
+          {filteredNotes.map((note) => (
+            <NoteCard
+              key={note.id}
+              note={note}
+              onNoteUpdated={onNoteUpdated}
+              onNoteDeleted={onNoteDeleted}
+            />
+          ))}
         </div>
+
+        {notes.length === 0 && (
+          <p className="text-sm text-slate-400">
+            Você ainda não tem notas salvas. Clique no card acima para criar sua primeira nota por áudio ou texto.
+          </p>
+        )}
+
+        {notes.length > 0 &&
+          normalizedSearch !== '' &&
+          filteredNotes.length === 0 && (
+            <div className="rounded-md border border-slate-700/80 bg-slate-800/50 p-5 text-sm text-slate-300 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p>
+                Nenhuma nota encontrada para{' '}
+                <span className="font-semibold text-slate-100">
+                  “{search.trim()}”
+                </span>
+                .
+              </p>
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                className="self-start rounded-md bg-slate-700 px-3 py-1.5 font-medium text-slate-100 outline-none hover:bg-slate-600 focus-visible:ring-2 focus-visible:ring-lime-400 sm:self-auto"
+              >
+                Limpar busca
+              </button>
+            </div>
+          )}
+      </main>
+
+      {deletedHistory.length > 0 && (
+        <DeleteUndoToast
+          deletedCount={deletedHistory.length}
+          resetToken={undoResetToken}
+          durationMs={UNDO_TIMEOUT_MS}
+          focusTrigger={undoFocusTrigger}
+          onUndoLast={handleUndoLast}
+          onUndoAll={handleUndoAll}
+          onDismiss={handleDismissUndo}
+        />
       )}
     </div>
   )
