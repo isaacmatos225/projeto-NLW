@@ -6,7 +6,7 @@ Aplicação web de notas rápidas criada durante o NLW Expert, com suporte a cri
 
 ## Funcionalidades
 
-- Criar notas com título opcional pelo botão flutuante **`+`** (que abre as opções **Digitar texto** e **Gravar áudio**).
+- Criar notas com título opcional pelo botão flutuante **`+`** (que abre as opções **Texto** e **Gravar áudio**).
 - Digitar texto (`Ctrl/Cmd + Enter` para salvar) ou gravar áudio com transcrição em tempo real (`pt-BR`), inclusive retomando a gravação sem apagar o texto já digitado.
 - Editar título e conteúdo, e copiar notas existentes diretamente no modal, exibindo data relativa e data/hora completa.
 - Buscar notas por título ou conteúdo instantaneamente, ignorando acentos e maiúsculas/minúsculas, com contador de resultados, atalho `Esc` e botão para limpar a busca.
