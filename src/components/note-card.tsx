@@ -149,7 +149,10 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
 
       <NoteDialogShell>
         {isEditing ? (
-          <form onSubmit={handleSaveEdit} className="flex flex-1 flex-col min-h-0">
+          <form
+            onSubmit={handleSaveEdit}
+            className="flex flex-1 flex-col min-h-0 overflow-hidden"
+          >
             <div className="flex items-center justify-between gap-2 border-b border-slate-600/70 px-5 py-3 pr-14 shrink-0">
               <Dialog.Title className="text-sm font-medium text-slate-300 truncate">
                 Editar nota
@@ -173,7 +176,7 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
               </div>
             </div>
 
-            <div className="flex flex-1 flex-col gap-3 p-5 overflow-y-auto">
+            <div className="flex flex-1 flex-col gap-3 p-5 min-h-0 overflow-hidden">
               <Dialog.Description className="sr-only">
                 Edite o título e o conteúdo da nota e salve as alterações.
               </Dialog.Description>
@@ -186,7 +189,7 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
                 placeholder="Título (opcional)"
                 aria-label="Título da nota"
                 maxLength={120}
-                className="w-full border-b border-slate-600/80 bg-transparent pb-2 text-base font-semibold text-slate-100 placeholder:text-slate-400 outline-none focus:border-lime-400"
+                className="shrink-0 w-full border-b border-slate-600/80 bg-transparent pb-2 text-base font-semibold text-slate-100 placeholder:text-slate-400 outline-none focus:border-lime-400"
               />
 
               <textarea
@@ -195,7 +198,7 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
                 value={draftContent}
                 onChange={(event) => setDraftContent(event.target.value)}
                 onKeyDown={handleTextareaKeyDown}
-                className="text-sm leading-6 text-slate-200 placeholder:text-slate-400 bg-transparent resize-none flex-1 outline-none"
+                className="flex-1 min-h-0 overflow-y-auto text-base sm:text-sm leading-6 text-slate-200 placeholder:text-slate-400 bg-transparent resize-none outline-none"
                 placeholder="Escreva sua nota aqui..."
               />
             </div>
