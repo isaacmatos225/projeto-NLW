@@ -7,12 +7,16 @@ export function normalizeSearchText(text: string): string {
 }
 
 export function matchesNoteSearch(
-  content: string,
+  note: { title?: string; content: string },
   normalizedQuery: string,
 ): boolean {
   if (normalizedQuery === '') {
     return true
   }
 
-  return normalizeSearchText(content).includes(normalizedQuery)
+  const titleMatches =
+    note.title !== undefined &&
+    normalizeSearchText(note.title).includes(normalizedQuery)
+
+  return titleMatches || normalizeSearchText(note.content).includes(normalizedQuery)
 }

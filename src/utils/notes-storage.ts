@@ -4,6 +4,7 @@ export const NOTES_STORAGE_KEY = 'notes'
 
 interface StoredNote {
   id: string
+  title?: string
   date: string | number
   updatedAt?: string | number
   content: string
@@ -23,12 +24,15 @@ function isStoredNote(value: unknown): value is StoredNote {
 
   const candidate = value as Record<string, unknown>
 
+  const hasValidTitle =
+    candidate.title === undefined || typeof candidate.title === 'string'
   const hasValidUpdatedAt =
     candidate.updatedAt === undefined || isValidDateValue(candidate.updatedAt)
 
   return (
     typeof candidate.id === 'string' &&
     candidate.id.trim() !== '' &&
+    hasValidTitle &&
     typeof candidate.content === 'string' &&
     candidate.content.trim() !== '' &&
     isValidDateValue(candidate.date) &&
@@ -51,9 +55,12 @@ export function parseNotes(raw: string): Note[] {
       continue
     }
 
+    const trimmedTitle = item.title?.trim()
+
     seenIds.add(item.id)
     validNotes.push({
       id: item.id,
+      ...(trimmedTitle ? { title: trimmedTitle } : {}),
       content: item.content,
       date: new Date(item.date),
       ...(item.updatedAt !== undefined

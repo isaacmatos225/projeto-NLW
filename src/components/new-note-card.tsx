@@ -17,7 +17,7 @@ export interface NewNoteCardHandle {
 }
 
 interface NewNoteCardProps {
-  onNoteCreated: (content: string) => void
+  onNoteCreated: (content: string, title?: string) => void
 }
 
 function getSpeechRecognitionErrorMessage(error: string): string | null {
@@ -40,255 +40,289 @@ function getSpeechRecognitionErrorMessage(error: string): string | null {
 
 export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
   function NewNoteCard({ onNoteCreated }, ref) {
-  const [open, setOpen] = useState(false)
-  const [shouldShowOnboarding, setShouldShowOnboarding] = useState(true)
-  const [content, setContent] = useState('')
-  const [isRecording, setIsRecording] = useState(false)
-  const [recordingError, setRecordingError] = useState<string | null>(null)
-  const recognitionRef = useRef<SpeechRecognition | null>(null)
-  const baseContentBeforeRecordingRef = useRef('')
+    const [open, setOpen] = useState(false)
+    const [shouldShowOnboarding, setShouldShowOnboarding] = useState(true)
+    const [title, setTitle] = useState('')
+    const [content, setContent] = useState('')
+    const [isRecording, setIsRecording] = useState(false)
+    const [recordingError, setRecordingError] = useState<string | null>(null)
+    const recognitionRef = useRef<SpeechRecognition | null>(null)
+    const baseContentBeforeRecordingRef = useRef('')
+    const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 
-  function cleanupRecognition() {
-    const recognition = recognitionRef.current
-    if (!recognition) return
+    function cleanupRecognition() {
+      const recognition = recognitionRef.current
+      if (!recognition) return
 
-    // Limpa os callbacks antes de parar para evitar que um resultado atrasado
-    // preencha o texto depois que o modal já foi fechado ou salvo.
-    recognition.onresult = null
-    recognition.onerror = null
-    recognition.onend = null
-    recognitionRef.current = null
-
-    try {
-      recognition.stop()
-    } catch {
-      // Ignora caso o reconhecimento já tenha sido encerrado pelo navegador.
-    }
-  }
-
-  useEffect(() => {
-    return () => {
-      cleanupRecognition()
-    }
-  }, [])
-
-  function handleStartEditor() {
-    setRecordingError(null)
-    setShouldShowOnboarding(false)
-  }
-
-  function handleContentChanged(event: ChangeEvent<HTMLTextAreaElement>) {
-    const nextValue = event.target.value
-    setContent(nextValue)
-    setRecordingError(null)
-
-    if (nextValue === '' && !isRecording) {
-      setShouldShowOnboarding(true)
-    }
-  }
-
-  function handleSaveNote(event?: FormEvent) {
-    event?.preventDefault()
-
-    const trimmedContent = content.trim()
-    if (trimmedContent === '') return
-
-    cleanupRecognition()
-    setIsRecording(false)
-    onNoteCreated(trimmedContent)
-    setOpen(false)
-    setContent('')
-    setRecordingError(null)
-    setShouldShowOnboarding(true)
-    baseContentBeforeRecordingRef.current = ''
-  }
-
-  function handleTextareaKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !isRecording) {
-      handleSaveNote()
-    }
-  }
-
-  function handleStartRecording() {
-    const SpeechRecognitionAPI =
-      window.SpeechRecognition || window.webkitSpeechRecognition
-
-    if (!SpeechRecognitionAPI) {
-      setRecordingError(
-        'Seu navegador não suporta gravação com transcrição. Tente usar o Google Chrome ou Edge, ou digite a nota.',
-      )
-      return
-    }
-
-    cleanupRecognition()
-    setRecordingError(null)
-    setShouldShowOnboarding(false)
-    setIsRecording(true)
-    baseContentBeforeRecordingRef.current = content.trim()
-
-    const recognition = new SpeechRecognitionAPI()
-
-    recognition.lang = 'pt-BR'
-    recognition.continuous = true
-    recognition.interimResults = true
-
-    recognition.onresult = (event) => {
-      const transcription = Array.from(event.results)
-        .map((result) => result[0].transcript.trim())
-        .filter(Boolean)
-        .join(' ')
-
-      const baseText = baseContentBeforeRecordingRef.current
-      if (baseText && transcription) {
-        setContent(`${baseText} ${transcription}`)
-      } else {
-        setContent(transcription || baseText)
-      }
-    }
-
-    recognition.onerror = (event) => {
-      setIsRecording(false)
-      cleanupRecognition()
-
-      const message = getSpeechRecognitionErrorMessage(event.error)
-      if (message) {
-        setRecordingError(message)
-      }
-    }
-
-    recognition.onend = () => {
-      setIsRecording(false)
+      // Limpa os callbacks antes de parar para evitar que um resultado atrasado
+      // preencha o texto depois que o modal já foi fechado ou salvo.
+      recognition.onresult = null
+      recognition.onerror = null
+      recognition.onend = null
       recognitionRef.current = null
+
+      try {
+        recognition.stop()
+      } catch {
+        // Ignora caso o reconhecimento já tenha sido encerrado pelo navegador.
+      }
     }
 
-    try {
-      recognitionRef.current = recognition
-      recognition.start()
-    } catch {
-      setIsRecording(false)
-      cleanupRecognition()
-      setRecordingError(
-        'Não foi possível iniciar o microfone. Verifique se ele não está em uso por outro app.',
-      )
+    useEffect(() => {
+      return () => {
+        cleanupRecognition()
+      }
+    }, [])
+
+    function handleStartEditor() {
+      setRecordingError(null)
+      setShouldShowOnboarding(false)
     }
-  }
 
-  function handleStopRecording() {
-    setIsRecording(false)
-    cleanupRecognition()
-  }
-
-  function handleOpenChange(isOpen: boolean) {
-    if (!isOpen) {
-      handleStopRecording()
+    function handleTitleChanged(event: ChangeEvent<HTMLInputElement>) {
+      setTitle(event.target.value)
       setRecordingError(null)
     }
 
-    setOpen(isOpen)
-  }
+    function handleTitleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !isRecording) {
+        handleSaveNote()
+      } else if (event.key === 'Enter') {
+        event.preventDefault()
+        textareaRef.current?.focus()
+      }
+    }
 
-  useImperativeHandle(ref, () => ({
-    openTextEditor() {
-      setOpen(true)
-      handleStartEditor()
-    },
-    openAudioRecorder() {
-      setOpen(true)
-      handleStartRecording()
-    },
-  }))
+    function handleContentChanged(event: ChangeEvent<HTMLTextAreaElement>) {
+      const nextValue = event.target.value
+      setContent(nextValue)
+      setRecordingError(null)
 
-  return (
-    <Dialog.Root open={open} onOpenChange={handleOpenChange}>
-      <NoteDialogShell>
-        <form onSubmit={handleSaveNote} className="flex-1 flex flex-col min-h-0">
-          <div className="flex flex-1 flex-col gap-3 p-5 overflow-y-auto">
-            <div className="flex items-center justify-between gap-3 pr-10">
-              <Dialog.Title className="text-sm font-medium text-slate-300">
-                Adicionar nota
-              </Dialog.Title>
+      if (nextValue === '' && title.trim() === '' && !isRecording) {
+        setShouldShowOnboarding(true)
+      }
+    }
 
-              {!shouldShowOnboarding && !isRecording && (
-                <button
-                  type="button"
-                  onClick={handleStartRecording}
-                  className="rounded px-2 py-1 text-xs font-medium text-lime-400 outline-none hover:bg-slate-600/60 focus-visible:ring-2 focus-visible:ring-lime-400"
+    function handleSaveNote(event?: FormEvent) {
+      event?.preventDefault()
+
+      const trimmedContent = content.trim()
+      if (trimmedContent === '') return
+
+      const trimmedTitle = title.trim()
+
+      cleanupRecognition()
+      setIsRecording(false)
+      onNoteCreated(trimmedContent, trimmedTitle || undefined)
+      setOpen(false)
+      setTitle('')
+      setContent('')
+      setRecordingError(null)
+      setShouldShowOnboarding(true)
+      baseContentBeforeRecordingRef.current = ''
+    }
+
+    function handleTextareaKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !isRecording) {
+        handleSaveNote()
+      }
+    }
+
+    function handleStartRecording() {
+      const SpeechRecognitionAPI =
+        window.SpeechRecognition || window.webkitSpeechRecognition
+
+      if (!SpeechRecognitionAPI) {
+        setRecordingError(
+          'Seu navegador não suporta gravação com transcrição. Tente usar o Google Chrome ou Edge, ou digite a nota.',
+        )
+        return
+      }
+
+      cleanupRecognition()
+      setRecordingError(null)
+      setShouldShowOnboarding(false)
+      setIsRecording(true)
+      baseContentBeforeRecordingRef.current = content.trim()
+
+      const recognition = new SpeechRecognitionAPI()
+
+      recognition.lang = 'pt-BR'
+      recognition.continuous = true
+      recognition.interimResults = true
+
+      recognition.onresult = (event) => {
+        const transcription = Array.from(event.results)
+          .map((result) => result[0].transcript.trim())
+          .filter(Boolean)
+          .join(' ')
+
+        const baseText = baseContentBeforeRecordingRef.current
+        if (baseText && transcription) {
+          setContent(`${baseText} ${transcription}`)
+        } else {
+          setContent(transcription || baseText)
+        }
+      }
+
+      recognition.onerror = (event) => {
+        setIsRecording(false)
+        cleanupRecognition()
+
+        const message = getSpeechRecognitionErrorMessage(event.error)
+        if (message) {
+          setRecordingError(message)
+        }
+      }
+
+      recognition.onend = () => {
+        setIsRecording(false)
+        recognitionRef.current = null
+      }
+
+      try {
+        recognitionRef.current = recognition
+        recognition.start()
+      } catch {
+        setIsRecording(false)
+        cleanupRecognition()
+        setRecordingError(
+          'Não foi possível iniciar o microfone. Verifique se ele não está em uso por outro app.',
+        )
+      }
+    }
+
+    function handleStopRecording() {
+      setIsRecording(false)
+      cleanupRecognition()
+    }
+
+    function handleOpenChange(isOpen: boolean) {
+      if (!isOpen) {
+        handleStopRecording()
+        setRecordingError(null)
+      }
+
+      setOpen(isOpen)
+    }
+
+    useImperativeHandle(ref, () => ({
+      openTextEditor() {
+        setOpen(true)
+        handleStartEditor()
+      },
+      openAudioRecorder() {
+        setOpen(true)
+        handleStartRecording()
+      },
+    }))
+
+    return (
+      <Dialog.Root open={open} onOpenChange={handleOpenChange}>
+        <NoteDialogShell>
+          <form onSubmit={handleSaveNote} className="flex-1 flex flex-col min-h-0">
+            <div className="flex flex-1 flex-col gap-3 p-5 overflow-y-auto">
+              <div className="flex items-center justify-between gap-3 pr-10">
+                <Dialog.Title className="text-sm font-medium text-slate-300">
+                  Adicionar nota
+                </Dialog.Title>
+
+                {!shouldShowOnboarding && !isRecording && (
+                  <button
+                    type="button"
+                    onClick={handleStartRecording}
+                    className="rounded px-2 py-1 text-xs font-medium text-lime-400 outline-none hover:bg-slate-600/60 focus-visible:ring-2 focus-visible:ring-lime-400"
+                  >
+                    Gravar áudio
+                  </button>
+                )}
+              </div>
+
+              <Dialog.Description className="sr-only">
+                Crie uma nova nota com título opcional gravando áudio em português ou digitando texto.
+              </Dialog.Description>
+
+              {recordingError && (
+                <p
+                  role="alert"
+                  className="rounded-md border border-red-400/40 bg-red-500/10 px-3 py-2 text-xs leading-5 text-red-200"
                 >
-                  Gravar áudio
-                </button>
+                  {recordingError}
+                </p>
+              )}
+
+              {shouldShowOnboarding ? (
+                <p className="text-sm leading-6 text-slate-400">
+                  Comece{' '}
+                  <button
+                    type="button"
+                    onClick={handleStartRecording}
+                    className="rounded font-medium text-lime-400 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-lime-400"
+                  >
+                    gravando uma nota
+                  </button>{' '}
+                  em áudio ou, se preferir,{' '}
+                  <button
+                    type="button"
+                    onClick={handleStartEditor}
+                    className="rounded font-medium text-lime-400 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-lime-400"
+                  >
+                    utilize apenas texto
+                  </button>
+                  .
+                </p>
+              ) : (
+                <>
+                  <input
+                    type="text"
+                    value={title}
+                    onChange={handleTitleChanged}
+                    onKeyDown={handleTitleKeyDown}
+                    placeholder="Título (opcional)"
+                    aria-label="Título da nota"
+                    maxLength={120}
+                    className="w-full border-b border-slate-600/80 bg-transparent pb-2 text-base font-semibold text-slate-100 placeholder:text-slate-400 outline-none focus:border-lime-400"
+                  />
+
+                  <textarea
+                    ref={textareaRef}
+                    autoFocus
+                    value={content}
+                    onChange={handleContentChanged}
+                    onKeyDown={handleTextareaKeyDown}
+                    className="text-sm leading-6 text-slate-200 placeholder:text-slate-400 bg-transparent resize-none flex-1 outline-none"
+                    placeholder="Escreva sua nota aqui... (Ctrl+Enter para salvar)"
+                  />
+                </>
               )}
             </div>
 
-            <Dialog.Description className="sr-only">
-              Crie uma nova nota gravando áudio em português ou digitando texto.
-            </Dialog.Description>
-
-            {recordingError && (
-              <p
-                role="alert"
-                className="rounded-md border border-red-400/40 bg-red-500/10 px-3 py-2 text-xs leading-5 text-red-200"
+            {isRecording ? (
+              <button
+                type="button"
+                onClick={handleStopRecording}
+                className="w-full bg-slate-900 py-4 text-center text-sm text-slate-300 outline-none font-medium hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-400"
               >
-                {recordingError}
-              </p>
-            )}
-
-            {shouldShowOnboarding ? (
-              <p className="text-sm leading-6 text-slate-400">
-                Comece{' '}
-                <button
-                  type="button"
-                  onClick={handleStartRecording}
-                  className="rounded font-medium text-lime-400 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-lime-400"
-                >
-                  gravando uma nota
-                </button>{' '}
-                em áudio ou, se preferir,{' '}
-                <button
-                  type="button"
-                  onClick={handleStartEditor}
-                  className="rounded font-medium text-lime-400 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-lime-400"
-                >
-                  utilize apenas texto
-                </button>
-                .
-              </p>
+                <span className="flex items-center justify-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="size-3 rounded-full bg-red-500 animate-pulse"
+                  />
+                  Gravando... clique para interromper
+                </span>
+              </button>
             ) : (
-              <textarea
-                autoFocus
-                value={content}
-                onChange={handleContentChanged}
-                onKeyDown={handleTextareaKeyDown}
-                className="text-sm leading-6 text-slate-200 placeholder:text-slate-400 bg-transparent resize-none flex-1 outline-none"
-                placeholder="Escreva sua nota aqui... (Ctrl+Enter para salvar)"
-              />
+              <button
+                type="submit"
+                disabled={content.trim() === ''}
+                className="w-full bg-lime-400 py-4 text-center text-sm text-lime-950 outline-none font-medium hover:bg-lime-500 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-950 disabled:bg-slate-800 disabled:text-slate-500"
+              >
+                Salvar nota
+              </button>
             )}
-          </div>
-
-          {isRecording ? (
-            <button
-              type="button"
-              onClick={handleStopRecording}
-              className="w-full bg-slate-900 py-4 text-center text-sm text-slate-300 outline-none font-medium hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-400"
-            >
-              <span className="flex items-center justify-center gap-2">
-                <span
-                  aria-hidden="true"
-                  className="size-3 rounded-full bg-red-500 animate-pulse"
-                />
-                Gravando... clique para interromper
-              </span>
-            </button>
-          ) : (
-            <button
-              type="submit"
-              disabled={content.trim() === ''}
-              className="w-full bg-lime-400 py-4 text-center text-sm text-lime-950 outline-none font-medium hover:bg-lime-500 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-950 disabled:bg-slate-800 disabled:text-slate-500"
-            >
-              Salvar nota
-            </button>
-          )}
-        </form>
-      </NoteDialogShell>
-    </Dialog.Root>
-  )
-})
+          </form>
+        </NoteDialogShell>
+      </Dialog.Root>
+    )
+  },
+)

@@ -6,20 +6,23 @@ import { NoteDialogShell } from './note-dialog-shell'
 
 interface NoteCardProps {
   note: Note
-  onNoteUpdated: (id: string, content: string) => void
+  onNoteUpdated: (id: string, content: string, title?: string) => void
   onNoteDeleted: (id: string) => void
 }
 
 export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) {
   const [open, setOpen] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
+  const [draftTitle, setDraftTitle] = useState(note.title ?? '')
   const [draftContent, setDraftContent] = useState(note.content)
   const [copied, setCopied] = useState(false)
   const copyTimeoutRef = useRef<number | null>(null)
+  const editTextareaRef = useRef<HTMLTextAreaElement | null>(null)
 
   useEffect(() => {
+    setDraftTitle(note.title ?? '')
     setDraftContent(note.content)
-  }, [note.content])
+  }, [note.title, note.content])
 
   useEffect(() => {
     return () => {
@@ -33,31 +36,49 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
     setOpen(isOpen)
     if (!isOpen) {
       setIsEditing(false)
+      setDraftTitle(note.title ?? '')
       setDraftContent(note.content)
       setCopied(false)
     }
   }
 
   function handleStartEditing() {
+    setDraftTitle(note.title ?? '')
     setDraftContent(note.content)
     setIsEditing(true)
   }
 
   function handleCancelEditing() {
+    setDraftTitle(note.title ?? '')
     setDraftContent(note.content)
     setIsEditing(false)
   }
 
   function handleSaveEdit(event?: FormEvent) {
     event?.preventDefault()
-    const trimmed = draftContent.trim()
-    if (trimmed === '') return
+    const trimmedContent = draftContent.trim()
+    if (trimmedContent === '') return
 
-    if (trimmed !== note.content) {
-      onNoteUpdated(note.id, trimmed)
+    const trimmedTitle = draftTitle.trim()
+    const previousTitle = note.title ?? ''
+
+    if (trimmedContent !== note.content || trimmedTitle !== previousTitle) {
+      onNoteUpdated(note.id, trimmedContent, trimmedTitle || undefined)
     }
 
     setIsEditing(false)
+  }
+
+  function handleTitleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+      handleSaveEdit()
+    } else if (event.key === 'Enter') {
+      event.preventDefault()
+      editTextareaRef.current?.focus()
+    } else if (event.key === 'Escape') {
+      event.stopPropagation()
+      handleCancelEditing()
+    }
   }
 
   function handleTextareaKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -70,8 +91,12 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
   }
 
   async function handleCopy() {
+    const textToCopy = note.title
+      ? `${note.title}\n\n${note.content}`
+      : note.content
+
     try {
-      await navigator.clipboard.writeText(note.content)
+      await navigator.clipboard.writeText(textToCopy)
       setCopied(true)
       if (copyTimeoutRef.current !== null) {
         window.clearTimeout(copyTimeoutRef.current)
@@ -88,13 +113,14 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
   const relativeDate = formatRelativeDate(note.date)
   const fullDate = formatFullDate(note.date)
   const fullUpdatedDate = note.updatedAt ? formatFullDate(note.updatedAt) : null
+  const displayTitle = note.title || 'Sem título'
 
   return (
     <Dialog.Root open={open} onOpenChange={handleOpenChange}>
-      <Dialog.Trigger className="rounded-md text-left flex flex-col bg-slate-800 p-5 gap-3 overflow-hidden relative outline-none hover:ring-2 hover:ring-slate-600 focus-visible:ring-2 focus-visible:ring-lime-400">
+      <Dialog.Trigger className="rounded-md text-left flex flex-col bg-slate-800 p-5 gap-2 overflow-hidden relative outline-none hover:ring-2 hover:ring-slate-600 focus-visible:ring-2 focus-visible:ring-lime-400">
         <div className="flex items-center justify-between gap-2 w-full">
           <span
-            className="text-sm font-medium text-slate-300"
+            className="text-xs font-medium text-slate-400"
             title={fullUpdatedDate ? `Criada em ${fullDate} • Editada em ${fullUpdatedDate}` : fullDate}
           >
             {relativeDate}
@@ -105,6 +131,15 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
             </span>
           )}
         </div>
+
+        <span
+          className={`text-base font-semibold leading-snug line-clamp-1 w-full ${
+            note.title ? 'text-slate-100' : 'text-slate-400/80 italic font-medium'
+          }`}
+        >
+          {displayTitle}
+        </span>
+
         <p className="text-sm leading-6 text-slate-400 whitespace-pre-wrap break-words">
           {note.content}
         </p>
@@ -120,9 +155,22 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
                 Editar nota
               </Dialog.Title>
               <Dialog.Description className="sr-only">
-                Edite o conteúdo da nota e salve as alterações.
+                Edite o título e o conteúdo da nota e salve as alterações.
               </Dialog.Description>
+
+              <input
+                type="text"
+                value={draftTitle}
+                onChange={(event) => setDraftTitle(event.target.value)}
+                onKeyDown={handleTitleKeyDown}
+                placeholder="Título (opcional)"
+                aria-label="Título da nota"
+                maxLength={120}
+                className="w-full border-b border-slate-600/80 bg-transparent pb-2 text-base font-semibold text-slate-100 placeholder:text-slate-400 outline-none focus:border-lime-400"
+              />
+
               <textarea
+                ref={editTextareaRef}
                 autoFocus
                 value={draftContent}
                 onChange={(event) => setDraftContent(event.target.value)}
@@ -152,18 +200,22 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
         ) : (
           <>
             <div className="flex flex-1 flex-col gap-3 p-5 overflow-y-auto">
-              <div className="flex flex-wrap items-center justify-between gap-2 pr-10">
-                <div>
-                  <Dialog.Title className="text-sm font-medium text-slate-300">
-                    {relativeDate}
+              <div className="flex flex-wrap items-start justify-between gap-2 pr-10">
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <Dialog.Title
+                    className={`text-lg font-semibold leading-snug break-words ${
+                      note.title ? 'text-slate-100' : 'text-slate-300 italic font-medium'
+                    }`}
+                  >
+                    {displayTitle}
                   </Dialog.Title>
                   <p className="text-xs text-slate-400">
-                    {fullDate}
+                    {relativeDate} • {fullDate}
                     {fullUpdatedDate ? ` • Editada em ${fullUpdatedDate}` : ''}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={handleCopy}

@@ -95,9 +95,10 @@ export function App() {
     }
   }, [])
 
-  function onNoteCreated(content: string) {
+  function onNoteCreated(content: string, title?: string) {
     const newNote: Note = {
       id: createNoteId(),
+      ...(title ? { title } : {}),
       date: new Date(),
       content,
     }
@@ -105,13 +106,20 @@ export function App() {
     setNotes((prevNotes) => [newNote, ...prevNotes])
   }
 
-  function onNoteUpdated(id: string, content: string) {
+  function onNoteUpdated(id: string, content: string, title?: string) {
     setNotes((prevNotes) =>
-      prevNotes.map((note) =>
-        note.id === id
-          ? { ...note, content, updatedAt: new Date() }
-          : note,
-      ),
+      prevNotes.map((note) => {
+        if (note.id !== id) return note
+
+        const rest = { ...note }
+        delete rest.title
+        return {
+          ...rest,
+          ...(title ? { title } : {}),
+          content,
+          updatedAt: new Date(),
+        }
+      }),
     )
     showFeedback('Nota atualizada.')
   }
@@ -266,7 +274,7 @@ export function App() {
   const normalizedSearch = normalizeSearchText(search)
   const filteredNotes =
     normalizedSearch !== ''
-      ? notes.filter((note) => matchesNoteSearch(note.content, normalizedSearch))
+      ? notes.filter((note) => matchesNoteSearch(note, normalizedSearch))
       : notes
 
   return (
