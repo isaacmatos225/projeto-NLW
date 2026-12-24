@@ -246,23 +246,35 @@ export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
       <Dialog.Root open={open} onOpenChange={handleOpenChange}>
         <NoteDialogShell>
           <form onSubmit={handleSaveNote} className="flex-1 flex flex-col min-h-0">
-            <div className="flex flex-1 flex-col gap-3 p-5 overflow-y-auto">
-              <div className="flex items-center justify-between gap-3 pr-10">
-                <Dialog.Title className="text-sm font-medium text-slate-300">
-                  Adicionar nota
-                </Dialog.Title>
+            <div className="flex items-center justify-between gap-2 border-b border-slate-600/70 px-5 py-3 pr-14 shrink-0">
+              <Dialog.Title className="text-sm font-medium text-slate-300 truncate">
+                Adicionar nota
+              </Dialog.Title>
 
+              <div className="flex items-center gap-2 shrink-0">
                 {creationMode === 'audio' && !shouldShowOnboarding && !isRecording && (
                   <button
                     type="button"
                     onClick={handleStartRecording}
-                    className="rounded px-2 py-1 text-xs font-medium text-lime-400 outline-none hover:bg-slate-600/60 focus-visible:ring-2 focus-visible:ring-lime-400"
+                    className="rounded-md px-2.5 py-1.5 text-xs font-medium text-lime-400 outline-none hover:bg-slate-600/60 focus-visible:ring-2 focus-visible:ring-lime-400"
                   >
                     Gravar áudio
                   </button>
                 )}
-              </div>
 
+                {!shouldShowOnboarding && !isRecording && (
+                  <button
+                    type="submit"
+                    disabled={content.trim() === ''}
+                    className="rounded-md bg-lime-400 px-3 py-1.5 text-xs font-semibold text-lime-950 outline-none hover:bg-lime-500 focus-visible:ring-2 focus-visible:ring-lime-200 disabled:bg-slate-800 disabled:text-slate-500"
+                  >
+                    Salvar
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-1 flex-col gap-3 p-5 overflow-y-auto">
               <Dialog.Description className="sr-only">
                 Crie uma nova nota com título opcional gravando áudio em português ou digitando texto.
               </Dialog.Description>
@@ -316,17 +328,17 @@ export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
                     onChange={handleContentChanged}
                     onKeyDown={handleTextareaKeyDown}
                     className="text-sm leading-6 text-slate-200 placeholder:text-slate-400 bg-transparent resize-none flex-1 outline-none"
-                    placeholder="Escreva sua nota aqui... (Ctrl+Enter para salvar)"
+                    placeholder="Escreva sua nota aqui..."
                   />
                 </>
               )}
             </div>
 
-            {isRecording ? (
+            {isRecording && (
               <button
                 type="button"
                 onClick={() => handleStopRecording(true)}
-                className="w-full bg-slate-900 py-4 text-center text-sm text-slate-300 outline-none font-medium hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-400"
+                className="w-full shrink-0 bg-slate-900 py-4 text-center text-sm text-slate-300 outline-none font-medium hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-400"
               >
                 <span className="flex items-center justify-center gap-2">
                   <span
@@ -335,14 +347,6 @@ export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
                   />
                   Gravando... clique para interromper
                 </span>
-              </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={content.trim() === ''}
-                className="w-full bg-lime-400 py-4 text-center text-sm text-lime-950 outline-none font-medium hover:bg-lime-500 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-950 disabled:bg-slate-800 disabled:text-slate-500"
-              >
-                Salvar nota
               </button>
             )}
           </form>

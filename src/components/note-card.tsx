@@ -150,10 +150,30 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
       <NoteDialogShell>
         {isEditing ? (
           <form onSubmit={handleSaveEdit} className="flex flex-1 flex-col min-h-0">
-            <div className="flex flex-1 flex-col gap-3 p-5 overflow-y-auto">
-              <Dialog.Title className="text-sm font-medium text-slate-300 pr-10">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-600/70 px-5 py-3 pr-14 shrink-0">
+              <Dialog.Title className="text-sm font-medium text-slate-300 truncate">
                 Editar nota
               </Dialog.Title>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleCancelEditing}
+                  className="rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-300 outline-none hover:bg-slate-600/60 hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-lime-400"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={draftContent.trim() === ''}
+                  className="rounded-md bg-lime-400 px-3 py-1.5 text-xs font-semibold text-lime-950 outline-none hover:bg-lime-500 focus-visible:ring-2 focus-visible:ring-lime-200 disabled:bg-slate-800 disabled:text-slate-500"
+                >
+                  Salvar
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-1 flex-col gap-3 p-5 overflow-y-auto">
               <Dialog.Description className="sr-only">
                 Edite o título e o conteúdo da nota e salve as alterações.
               </Dialog.Description>
@@ -179,28 +199,11 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
                 placeholder="Escreva sua nota aqui..."
               />
             </div>
-
-            <div className="grid grid-cols-2 border-t border-slate-600">
-              <button
-                type="button"
-                onClick={handleCancelEditing}
-                className="bg-slate-800 py-4 text-center text-sm text-slate-300 outline-none font-medium hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-400"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                disabled={draftContent.trim() === ''}
-                className="bg-lime-400 py-4 text-center text-sm text-lime-950 outline-none font-medium hover:bg-lime-500 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-950 disabled:bg-slate-800 disabled:text-slate-500"
-              >
-                Salvar alterações
-              </button>
-            </div>
           </form>
         ) : (
           <>
             <div className="flex flex-1 flex-col gap-3 p-5 overflow-y-auto">
-              <div className="flex flex-wrap items-start justify-between gap-2 pr-10">
+              <div className="flex flex-wrap items-start justify-between gap-2 pr-12">
                 <div className="min-w-0 flex-1 space-y-0.5">
                   <Dialog.Title
                     className={`text-lg font-semibold leading-snug break-words ${
