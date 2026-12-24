@@ -28,7 +28,7 @@ function getSpeechRecognitionErrorMessage(error: string): string | null {
     case 'service-not-allowed':
       return 'Permissão do microfone negada. Libere o acesso nas configurações do navegador.'
     case 'no-speech':
-      return 'Nenhuma fala detectada. Tente falar mais perto do microfone.'
+      return 'Não entendi o que falou, tente novamente.'
     case 'audio-capture':
       return 'Nenhum microfone foi encontrado neste dispositivo.'
     case 'network':
@@ -48,6 +48,7 @@ export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
     const [recordingError, setRecordingError] = useState<string | null>(null)
     const recognitionRef = useRef<SpeechRecognition | null>(null)
     const baseContentBeforeRecordingRef = useRef('')
+    const hasCapturedSpeechRef = useRef(false)
     const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 
     function cleanupRecognition() {
@@ -120,6 +121,7 @@ export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
       setRecordingError(null)
       setShouldShowOnboarding(true)
       baseContentBeforeRecordingRef.current = ''
+      hasCapturedSpeechRef.current = false
     }
 
     function handleTextareaKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -144,6 +146,7 @@ export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
       setShouldShowOnboarding(false)
       setIsRecording(true)
       baseContentBeforeRecordingRef.current = content.trim()
+      hasCapturedSpeechRef.current = false
 
       const recognition = new SpeechRecognitionAPI()
 
@@ -156,6 +159,10 @@ export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
           .map((result) => result[0].transcript.trim())
           .filter(Boolean)
           .join(' ')
+
+        if (transcription) {
+          hasCapturedSpeechRef.current = true
+        }
 
         const baseText = baseContentBeforeRecordingRef.current
         if (baseText && transcription) {
@@ -178,6 +185,10 @@ export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
       recognition.onend = () => {
         setIsRecording(false)
         recognitionRef.current = null
+
+        if (!hasCapturedSpeechRef.current) {
+          setRecordingError('Não entendi o que falou, tente novamente.')
+        }
       }
 
       try {
@@ -192,14 +203,18 @@ export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
       }
     }
 
-    function handleStopRecording() {
+    function handleStopRecording(showNoSpeechError = true) {
       setIsRecording(false)
       cleanupRecognition()
+
+      if (showNoSpeechError && !hasCapturedSpeechRef.current) {
+        setRecordingError('Não entendi o que falou, tente novamente.')
+      }
     }
 
     function handleOpenChange(isOpen: boolean) {
       if (!isOpen) {
-        handleStopRecording()
+        handleStopRecording(false)
         setRecordingError(null)
       }
 
@@ -300,7 +315,7 @@ export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
             {isRecording ? (
               <button
                 type="button"
-                onClick={handleStopRecording}
+                onClick={() => handleStopRecording(true)}
                 className="w-full bg-slate-900 py-4 text-center text-sm text-slate-300 outline-none font-medium hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lime-400"
               >
                 <span className="flex items-center justify-center gap-2">
