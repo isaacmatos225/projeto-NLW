@@ -1,6 +1,20 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { ChangeEvent, FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react'
+import {
+  ChangeEvent,
+  FormEvent,
+  KeyboardEvent,
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react'
 import { NoteDialogShell } from './note-dialog-shell'
+
+export interface NewNoteCardHandle {
+  openTextEditor: () => void
+  openAudioRecorder: () => void
+}
 
 interface NewNoteCardProps {
   onNoteCreated: (content: string) => void
@@ -24,7 +38,8 @@ function getSpeechRecognitionErrorMessage(error: string): string | null {
   }
 }
 
-export function NewNoteCard({ onNoteCreated }: NewNoteCardProps) {
+export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
+  function NewNoteCard({ onNoteCreated }, ref) {
   const [open, setOpen] = useState(false)
   const [shouldShowOnboarding, setShouldShowOnboarding] = useState(true)
   const [content, setContent] = useState('')
@@ -172,6 +187,17 @@ export function NewNoteCard({ onNoteCreated }: NewNoteCardProps) {
     setOpen(isOpen)
   }
 
+  useImperativeHandle(ref, () => ({
+    openTextEditor() {
+      setOpen(true)
+      handleStartEditor()
+    },
+    openAudioRecorder() {
+      setOpen(true)
+      handleStartRecording()
+    },
+  }))
+
   return (
     <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <Dialog.Trigger className="rounded-md bg-slate-700 p-5 flex flex-col gap-3 text-left outline-none hover:ring-2 hover:ring-slate-500 focus-visible:ring-2 focus-visible:ring-lime-400">
@@ -274,4 +300,4 @@ export function NewNoteCard({ onNoteCreated }: NewNoteCardProps) {
       </NoteDialogShell>
     </Dialog.Root>
   )
-}
+})

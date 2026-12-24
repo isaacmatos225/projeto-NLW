@@ -6,7 +6,8 @@ Aplicação web de notas rápidas criada durante o NLW Expert, com suporte a cri
 
 ## Funcionalidades
 
-- Criar notas digitando texto (`Ctrl/Cmd + Enter` para salvar) ou gravando áudio com transcrição em tempo real (`pt-BR`), inclusive retomando a gravação sem apagar o texto já digitado.
+- Criar notas pelo card inicial ou pelo botão flutuante **`+`** (que abre as opções **Digitar texto** e **Gravar áudio**).
+- Digitar texto (`Ctrl/Cmd + Enter` para salvar) ou gravar áudio com transcrição em tempo real (`pt-BR`), inclusive retomando a gravação sem apagar o texto já digitado.
 - Editar e copiar notas existentes diretamente no modal, exibindo data relativa e data/hora completa.
 - Buscar notas instantaneamente ignorando acentos e maiúsculas/minúsculas, com contador de resultados, atalho `Esc` e botão para limpar a busca.
 - Apagar notas com **multi-desfazer** (desfazer uma por uma ou todas), barra de contagem regressiva, pausa ao passar o mouse/focar e gerenciamento de foco por teclado.
@@ -60,7 +61,8 @@ src/
 │   ├── delete-undo-toast.tsx
 │   ├── new-note-card.tsx
 │   ├── note-card.tsx
-│   └── note-dialog-shell.tsx
+│   ├── note-dialog-shell.tsx
+│   └── quick-add-fab.tsx
 ├── types/
 │   ├── note.ts
 │   └── speech-recognition.d.ts

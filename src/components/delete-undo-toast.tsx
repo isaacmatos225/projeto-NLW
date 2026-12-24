@@ -105,7 +105,7 @@ export function DeleteUndoToast({
           handleResume()
         }
       }}
-      className="fixed bottom-4 left-4 right-4 z-50 overflow-hidden rounded-md border border-slate-700 bg-slate-800 text-sm text-slate-100 shadow-lg sm:bottom-6 sm:left-auto sm:right-6 sm:w-auto sm:min-w-[300px]"
+      className="fixed bottom-4 left-4 right-4 z-50 overflow-hidden rounded-md border border-slate-700 bg-slate-800 text-sm text-slate-100 shadow-lg sm:bottom-6 sm:left-auto sm:right-24 sm:w-auto sm:min-w-[300px]"
     >
       <div className="flex items-center justify-between gap-4 px-4 py-3">
         <span>{label}</span>

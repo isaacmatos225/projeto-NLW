@@ -1,8 +1,9 @@
 import { ChangeEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
 import logo from './assets/logo-nlw-expert.svg'
 import { DeleteUndoToast } from './components/delete-undo-toast'
-import { NewNoteCard } from './components/new-note-card'
+import { NewNoteCard, NewNoteCardHandle } from './components/new-note-card'
 import { NoteCard } from './components/note-card'
+import { QuickAddFab } from './components/quick-add-fab'
 import { Note } from './types/note'
 import {
   NOTES_STORAGE_KEY,
@@ -37,6 +38,7 @@ export function App() {
   const deletedHistoryRef = useRef<DeletedNoteState[]>(deletedHistory)
   const searchInputRef = useRef<HTMLInputElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const newNoteCardRef = useRef<NewNoteCardHandle | null>(null)
   const feedbackTimeoutRef = useRef<number | null>(null)
 
   notesRef.current = notes
@@ -373,7 +375,7 @@ export function App() {
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 auto-rows-[200px] sm:gap-6 sm:auto-rows-[250px]">
-          <NewNoteCard onNoteCreated={onNoteCreated} />
+          <NewNoteCard ref={newNoteCardRef} onNoteCreated={onNoteCreated} />
 
           {filteredNotes.map((note) => (
             <NoteCard
@@ -387,7 +389,7 @@ export function App() {
 
         {notes.length === 0 && (
           <p className="text-sm text-slate-400">
-            Você ainda não tem notas salvas. Clique no card acima para criar sua primeira nota por áudio ou texto.
+            Você ainda não tem notas salvas. Clique no card acima ou no botão + para criar sua primeira nota por áudio ou texto.
           </p>
         )}
 
@@ -412,6 +414,12 @@ export function App() {
             </div>
           )}
       </main>
+
+      <QuickAddFab
+        onSelectText={() => newNoteCardRef.current?.openTextEditor()}
+        onSelectAudio={() => newNoteCardRef.current?.openAudioRecorder()}
+        shiftAboveToast={deletedHistory.length > 0}
+      />
 
       {deletedHistory.length > 0 && (
         <DeleteUndoToast
