@@ -57,6 +57,8 @@ A transcrição de voz utiliza a **Web Speech API** (`SpeechRecognition` / `webk
 
 ```text
 src/
+├── assets/
+│   └── logo-notes.png
 ├── components/
 │   ├── delete-undo-toast.tsx
 │   ├── export-menu.tsx

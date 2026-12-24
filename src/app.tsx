@@ -1,4 +1,5 @@
 import { ChangeEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
+import logo from './assets/logo-notes.png'
 import { DeleteUndoToast } from './components/delete-undo-toast'
 import { ExportFormat, ExportMenu } from './components/export-menu'
 import { NewNoteCard, NewNoteCardHandle } from './components/new-note-card'
@@ -300,9 +301,10 @@ export function App() {
   return (
     <div className="mx-auto max-w-6xl my-6 space-y-6 px-4 pb-20 sm:my-12 sm:px-5 sm:pb-12">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold tracking-tight text-slate-300 sm:text-2xl">
-          notes
-        </h1>
+        <div>
+          <img src={logo} alt="notes" className="h-7 w-auto sm:h-8" />
+          <h1 className="sr-only">Notes</h1>
+        </div>
 
         <div className="flex items-center gap-2">
           <input
