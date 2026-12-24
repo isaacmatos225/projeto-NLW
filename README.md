@@ -2,7 +2,7 @@
 
 Aplicação web de notas rápidas criada durante o NLW Expert, com suporte a criação por **texto** ou **gravação de áudio** (transcrição automática em português), busca em tempo real e persistência no navegador.
 
-**Demonstração:** [projeto-nlw-alpha.vercel.app](https://projeto-nlw-alpha.vercel.app)
+**Demonstração:** [imds-notes.vercel.app](https://imds-notes.vercel.app)
 
 ## Funcionalidades
 
