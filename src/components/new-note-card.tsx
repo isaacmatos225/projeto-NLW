@@ -200,15 +200,6 @@ export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
 
   return (
     <Dialog.Root open={open} onOpenChange={handleOpenChange}>
-      <Dialog.Trigger className="rounded-md bg-slate-700 p-5 flex flex-col gap-3 text-left outline-none hover:ring-2 hover:ring-slate-500 focus-visible:ring-2 focus-visible:ring-lime-400">
-        <span className="text-sm font-medium text-slate-200">
-          Clique para adicionar uma Nota
-        </span>
-        <p className="text-sm leading-6 text-slate-400">
-          Grave uma nota em áudio que será convertida para texto automaticamente.
-        </p>
-      </Dialog.Trigger>
-
       <NoteDialogShell>
         <form onSubmit={handleSaveNote} className="flex-1 flex flex-col min-h-0">
           <div className="flex flex-1 flex-col gap-3 p-5 overflow-y-auto">

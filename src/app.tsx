@@ -374,22 +374,22 @@ export function App() {
           </p>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 auto-rows-[200px] sm:gap-6 sm:auto-rows-[250px]">
-          <NewNoteCard ref={newNoteCardRef} onNoteCreated={onNoteCreated} />
-
-          {filteredNotes.map((note) => (
-            <NoteCard
-              key={note.id}
-              note={note}
-              onNoteUpdated={onNoteUpdated}
-              onNoteDeleted={onNoteDeleted}
-            />
-          ))}
-        </div>
+        {filteredNotes.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 auto-rows-[200px] sm:gap-6 sm:auto-rows-[250px]">
+            {filteredNotes.map((note) => (
+              <NoteCard
+                key={note.id}
+                note={note}
+                onNoteUpdated={onNoteUpdated}
+                onNoteDeleted={onNoteDeleted}
+              />
+            ))}
+          </div>
+        )}
 
         {notes.length === 0 && (
           <p className="text-sm text-slate-400">
-            Você ainda não tem notas salvas. Clique no card acima ou no botão + para criar sua primeira nota por áudio ou texto.
+            Você ainda não tem notas salvas. Clique no botão + para criar sua primeira nota por áudio ou texto.
           </p>
         )}
 
@@ -414,6 +414,8 @@ export function App() {
             </div>
           )}
       </main>
+
+      <NewNoteCard ref={newNoteCardRef} onNoteCreated={onNoteCreated} />
 
       <QuickAddFab
         onSelectText={() => newNoteCardRef.current?.openTextEditor()}
