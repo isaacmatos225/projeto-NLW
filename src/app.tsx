@@ -1,5 +1,4 @@
 import { ChangeEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
-import logo from './assets/logo-nlw-expert.svg'
 import { DeleteUndoToast } from './components/delete-undo-toast'
 import { ExportFormat, ExportMenu } from './components/export-menu'
 import { NewNoteCard, NewNoteCardHandle } from './components/new-note-card'
@@ -301,10 +300,9 @@ export function App() {
   return (
     <div className="mx-auto max-w-6xl my-6 space-y-6 px-4 pb-20 sm:my-12 sm:px-5 sm:pb-12">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <img src={logo} alt="NLW Expert" />
-          <h1 className="sr-only">Expert Notes</h1>
-        </div>
+        <h1 className="text-xl font-semibold tracking-tight text-slate-300 sm:text-2xl">
+          notes
+        </h1>
 
         <div className="flex items-center gap-2">
           <input
