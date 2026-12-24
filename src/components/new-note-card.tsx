@@ -101,7 +101,12 @@ export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
       setContent(nextValue)
       setRecordingError(null)
 
-      if (nextValue === '' && title.trim() === '' && !isRecording) {
+      if (
+        nextValue === '' &&
+        title.trim() === '' &&
+        !isRecording &&
+        creationMode !== 'text'
+      ) {
         setShouldShowOnboarding(true)
       }
     }
