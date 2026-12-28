@@ -6,12 +6,18 @@ interface ExportMenuProps {
   disabled: boolean
   isExporting: boolean
   onSelectFormat: (format: ExportFormat) => void
+  variant?: 'default' | 'compact'
+  label?: string
+  menuAlign?: 'left' | 'right'
 }
 
 export function ExportMenu({
   disabled,
   isExporting,
   onSelectFormat,
+  variant = 'default',
+  label = 'Exportar',
+  menuAlign = 'right',
 }: ExportMenuProps) {
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement | null>(null)
@@ -31,17 +37,18 @@ export function ExportMenu({
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
+        event.stopPropagation()
         setIsOpen(false)
         triggerRef.current?.focus()
       }
     }
 
     document.addEventListener('mousedown', handlePointerDown)
-    document.addEventListener('keydown', handleKeyDown)
+    document.addEventListener('keydown', handleKeyDown, true)
 
     return () => {
       document.removeEventListener('mousedown', handlePointerDown)
-      document.removeEventListener('keydown', handleKeyDown)
+      document.removeEventListener('keydown', handleKeyDown, true)
     }
   }, [isOpen])
 
@@ -49,6 +56,16 @@ export function ExportMenu({
     setIsOpen(false)
     onSelectFormat(format)
   }
+
+  const triggerClassName =
+    variant === 'compact'
+      ? 'flex items-center gap-1 whitespace-nowrap rounded px-2.5 py-1 text-xs font-medium text-slate-300 bg-slate-800/80 outline-none hover:bg-slate-600 hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-lime-400 disabled:cursor-not-allowed disabled:opacity-40'
+      : 'flex items-center gap-1.5 whitespace-nowrap rounded-md border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 outline-none hover:bg-slate-800 hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-lime-400 disabled:cursor-not-allowed disabled:opacity-40'
+
+  const menuPositionClassName =
+    menuAlign === 'left'
+      ? 'left-0 sm:left-auto sm:right-0'
+      : 'right-0'
 
   return (
     <div ref={containerRef} className="relative">
@@ -59,9 +76,9 @@ export function ExportMenu({
         aria-haspopup="menu"
         aria-expanded={isOpen}
         onClick={() => setIsOpen((prev) => !prev)}
-        className="flex items-center gap-1.5 rounded-md border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 outline-none hover:bg-slate-800 hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-lime-400 disabled:cursor-not-allowed disabled:opacity-40"
+        className={triggerClassName}
       >
-        {isExporting ? 'Exportando...' : 'Exportar'}
+        {isExporting ? 'Exportando...' : label}
         <svg
           aria-hidden="true"
           className={`size-3.5 transition-transform duration-150 ${
@@ -82,7 +99,7 @@ export function ExportMenu({
         <div
           role="menu"
           aria-label="Opções de exportação"
-          className="absolute right-0 top-full z-30 mt-2 min-w-[210px] rounded-lg border border-slate-700 bg-slate-800 p-1.5 shadow-xl"
+          className={`absolute ${menuPositionClassName} top-full z-30 mt-2 min-w-[210px] rounded-lg border border-slate-700 bg-slate-800 p-1.5 shadow-xl`}
         >
           <button
             type="button"

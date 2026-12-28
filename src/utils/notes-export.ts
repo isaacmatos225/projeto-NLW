@@ -7,6 +7,23 @@ function getDateStamp(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
+export function buildSingleNoteFilename(note: Note): string {
+  const rawTitle = normalizeNoteTitle(note.title)
+  if (!rawTitle) {
+    return `nota-${getDateStamp()}`
+  }
+
+  const slug = rawTitle
+    .toLocaleLowerCase('pt-BR')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+
+  return slug ? `nota-${slug}-${getDateStamp()}` : `nota-${getDateStamp()}`
+}
+
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
@@ -50,20 +67,23 @@ export function serializeNotesAsList(notes: Note[]): string {
   return `${header}\n\n${items.join('\n\n----------------------------------------\n\n')}\n`
 }
 
-export function exportNotesAsList(notes: Note[]) {
+export function exportNotesAsList(notes: Note[], baseFilename?: string) {
   const text = serializeNotesAsList(notes)
   const blob = new Blob([text], { type: 'text/plain;charset=utf-8' })
-  downloadBlob(blob, `listagem-${getDateStamp()}.txt`)
+  downloadBlob(blob, `${baseFilename ?? `listagem-${getDateStamp()}`}.txt`)
 }
 
-export function exportNotesAsJson(notes: Note[]) {
+export function exportNotesAsJson(notes: Note[], baseFilename?: string) {
   const blob = new Blob([serializeNotesForExport(notes)], {
     type: 'application/json;charset=utf-8',
   })
-  downloadBlob(blob, `expert-notes-backup-${getDateStamp()}.json`)
+  downloadBlob(
+    blob,
+    `${baseFilename ?? `expert-notes-backup-${getDateStamp()}`}.json`,
+  )
 }
 
-export async function exportNotesAsPdf(notes: Note[]) {
+export async function exportNotesAsPdf(notes: Note[], baseFilename?: string) {
   const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
 
@@ -166,10 +186,10 @@ export async function exportNotesAsPdf(notes: Note[]) {
     )
   }
 
-  doc.save(`listagem-${getDateStamp()}.pdf`)
+  doc.save(`${baseFilename ?? `listagem-${getDateStamp()}`}.pdf`)
 }
 
-export async function exportNotesAsExcel(notes: Note[]) {
+export async function exportNotesAsExcel(notes: Note[], baseFilename?: string) {
   const XLSX = await import('xlsx')
 
   const rows = notes.map((note, index) => ({
@@ -191,5 +211,5 @@ export async function exportNotesAsExcel(notes: Note[]) {
 
   const workbook = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(workbook, worksheet, 'Listagem')
-  XLSX.writeFile(workbook, `listagem-${getDateStamp()}.xlsx`)
+  XLSX.writeFile(workbook, `${baseFilename ?? `listagem-${getDateStamp()}`}.xlsx`)
 }

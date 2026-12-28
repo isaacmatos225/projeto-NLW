@@ -2,7 +2,15 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { Note } from '../types/note'
 import { formatFullDate, formatRelativeDate, formatShortDate } from '../utils/date'
+import {
+  buildSingleNoteFilename,
+  exportNotesAsExcel,
+  exportNotesAsJson,
+  exportNotesAsList,
+  exportNotesAsPdf,
+} from '../utils/notes-export'
 import { capitalizeFirstLetter, normalizeNoteTitle } from '../utils/title'
+import { ExportFormat, ExportMenu } from './export-menu'
 import { NoteDialogShell } from './note-dialog-shell'
 
 interface NoteCardProps {
@@ -17,7 +25,11 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
   const [draftTitle, setDraftTitle] = useState(note.title ?? '')
   const [draftContent, setDraftContent] = useState(note.content)
   const [copied, setCopied] = useState(false)
+  const [isExporting, setIsExporting] = useState(false)
+  const [exported, setExported] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
   const copyTimeoutRef = useRef<number | null>(null)
+  const exportTimeoutRef = useRef<number | null>(null)
   const editTextareaRef = useRef<HTMLTextAreaElement | null>(null)
 
   useEffect(() => {
@@ -30,6 +42,9 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
       if (copyTimeoutRef.current !== null) {
         window.clearTimeout(copyTimeoutRef.current)
       }
+      if (exportTimeoutRef.current !== null) {
+        window.clearTimeout(exportTimeoutRef.current)
+      }
     }
   }, [])
 
@@ -40,12 +55,15 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
       setDraftTitle(note.title ?? '')
       setDraftContent(note.content)
       setCopied(false)
+      setExported(false)
+      setExportError(null)
     }
   }
 
   function handleStartEditing() {
     setDraftTitle(note.title ?? '')
     setDraftContent(note.content)
+    setExportError(null)
     setIsEditing(true)
   }
 
@@ -110,6 +128,42 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
       }, 2000)
     } catch {
       setCopied(false)
+    }
+  }
+
+  async function handleExportNote(format: ExportFormat) {
+    setIsExporting(true)
+    setExportError(null)
+    const baseFilename = buildSingleNoteFilename(note)
+
+    try {
+      switch (format) {
+        case 'listagem':
+          exportNotesAsList([note], baseFilename)
+          break
+        case 'pdf':
+          await exportNotesAsPdf([note], baseFilename)
+          break
+        case 'excel':
+          await exportNotesAsExcel([note], baseFilename)
+          break
+        case 'json':
+          exportNotesAsJson([note], baseFilename)
+          break
+      }
+
+      setExported(true)
+      if (exportTimeoutRef.current !== null) {
+        window.clearTimeout(exportTimeoutRef.current)
+      }
+      exportTimeoutRef.current = window.setTimeout(() => {
+        setExported(false)
+        exportTimeoutRef.current = null
+      }, 2000)
+    } catch {
+      setExportError('Não foi possível exportar esta nota. Tente novamente.')
+    } finally {
+      setIsExporting(false)
     }
   }
 
@@ -207,9 +261,9 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
           </form>
         ) : (
           <>
-            <div className="flex flex-1 flex-col gap-3 p-5 overflow-y-auto">
-              <div className="flex flex-wrap items-start justify-between gap-2 pr-12">
-                <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="flex flex-1 flex-col gap-4 p-5 overflow-y-auto">
+              <div className="flex flex-col gap-3 border-b border-slate-600/60 pb-3.5 sm:flex-row sm:items-start sm:justify-between sm:pr-12">
+                <div className="min-w-0 flex-1 space-y-1 pr-12 sm:pr-0">
                   <Dialog.Title
                     className={`text-lg font-semibold leading-snug break-words ${
                       normalizedTitle ? 'text-slate-100' : 'text-slate-300 italic font-medium'
@@ -222,23 +276,40 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
                   </p>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="rounded px-2.5 py-1 text-xs font-medium text-slate-300 bg-slate-800/80 outline-none hover:bg-slate-600 hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-lime-400"
+                    className="whitespace-nowrap rounded px-2.5 py-1 text-xs font-medium text-slate-300 bg-slate-800/80 outline-none hover:bg-slate-600 hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-lime-400"
                   >
                     {copied ? 'Copiado!' : 'Copiar'}
                   </button>
+                  <ExportMenu
+                    disabled={false}
+                    isExporting={isExporting}
+                    onSelectFormat={handleExportNote}
+                    variant="compact"
+                    label={exported ? 'Exportado!' : 'Exportar'}
+                    menuAlign="left"
+                  />
                   <button
                     type="button"
                     onClick={handleStartEditing}
-                    className="rounded px-2.5 py-1 text-xs font-medium text-lime-400 bg-slate-800/80 outline-none hover:bg-slate-600 focus-visible:ring-2 focus-visible:ring-lime-400"
+                    className="whitespace-nowrap rounded px-2.5 py-1 text-xs font-medium text-lime-400 bg-slate-800/80 outline-none hover:bg-slate-600 focus-visible:ring-2 focus-visible:ring-lime-400"
                   >
                     Editar
                   </button>
                 </div>
               </div>
+
+              {exportError && (
+                <p
+                  role="alert"
+                  className="shrink-0 rounded-md border border-red-400/40 bg-red-500/10 px-3 py-2 text-xs leading-5 text-red-200"
+                >
+                  {exportError}
+                </p>
+              )}
 
               <Dialog.Description asChild>
                 <p className="text-sm leading-6 text-slate-300 whitespace-pre-wrap break-words">
