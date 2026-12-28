@@ -1,5 +1,5 @@
 import { Note } from '../types/note'
-import { formatFullDate } from './date'
+import { formatShortDate } from './date'
 import { serializeNotesForExport } from './notes-storage'
 import { normalizeNoteTitle } from './title'
 
@@ -34,37 +34,23 @@ function downloadBlob(blob: Blob, filename: string) {
 }
 
 export function serializeNotesAsList(notes: Note[]): string {
-  const exportedAt = formatFullDate(new Date())
-  const totalLabel = notes.length === 1 ? '1 nota' : `${notes.length} notas`
-
-  const header = [
-    'EXPERT NOTES — LISTAGEM DE NOTAS',
-    `Exportado em: ${exportedAt}`,
-    `Total: ${totalLabel}`,
-    '========================================',
-  ].join('\n')
+  if (notes.length === 1) {
+    const note = notes[0]
+    const title = normalizeNoteTitle(note.title) || 'Sem título'
+    return `${title}\n${formatShortDate(note.date)}\n\n${note.content}\n`
+  }
 
   const items = notes.map((note, index) => {
     const title = normalizeNoteTitle(note.title) || 'Sem título'
-    const lines = [
-      `${index + 1}. ${title}`,
-      `   Data: ${formatFullDate(note.date)}`,
-    ]
-
-    if (note.updatedAt) {
-      lines.push(`   Editada em: ${formatFullDate(note.updatedAt)}`)
-    }
-
     const indentedContent = note.content
       .split('\n')
       .map((line) => `   ${line}`)
       .join('\n')
 
-    lines.push('', indentedContent)
-    return lines.join('\n')
+    return `${index + 1}. ${title}\n   ${formatShortDate(note.date)}\n\n${indentedContent}`
   })
 
-  return `${header}\n\n${items.join('\n\n----------------------------------------\n\n')}\n`
+  return `${items.join('\n\n----------------------------------------\n\n')}\n`
 }
 
 export function exportNotesAsList(notes: Note[], baseFilename?: string) {
@@ -79,7 +65,7 @@ export function exportNotesAsJson(notes: Note[], baseFilename?: string) {
   })
   downloadBlob(
     blob,
-    `${baseFilename ?? `expert-notes-backup-${getDateStamp()}`}.json`,
+    `${baseFilename ?? `notes-backup-${getDateStamp()}`}.json`,
   )
 }
 
@@ -93,34 +79,28 @@ export async function exportNotesAsPdf(notes: Note[], baseFilename?: string) {
   const marginTop = 18
   const marginBottom = 18
   const maxWidth = pageWidth - marginX * 2
-  const exportedAt = formatFullDate(new Date())
-  const totalLabel = notes.length === 1 ? '1 nota' : `${notes.length} notas`
+  const isSingleNote = notes.length === 1
 
   let y = marginTop
 
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(18)
-  doc.setTextColor(15, 23, 42)
-  doc.text('Listagem de Notas', marginX, y)
-  y += 7
+  if (!isSingleNote) {
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(16)
+    doc.setTextColor(15, 23, 42)
+    doc.text('Listagem', marginX, y)
+    y += 5
 
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(10)
-  doc.setTextColor(100, 116, 139)
-  doc.text(`Expert Notes • Exportado em ${exportedAt} • Total: ${totalLabel}`, marginX, y)
-  y += 5
-
-  doc.setDrawColor(203, 213, 225)
-  doc.setLineWidth(0.5)
-  doc.line(marginX, y, pageWidth - marginX, y)
-  y += 8
+    doc.setDrawColor(203, 213, 225)
+    doc.setLineWidth(0.4)
+    doc.line(marginX, y, pageWidth - marginX, y)
+    y += 8
+  }
 
   notes.forEach((note, index) => {
-    const title = `${index + 1}. ${normalizeNoteTitle(note.title) || 'Sem título'}`
+    const noteTitle = normalizeNoteTitle(note.title) || 'Sem título'
+    const title = isSingleNote ? noteTitle : `${index + 1}. ${noteTitle}`
     const titleLines: string[] = doc.splitTextToSize(title, maxWidth)
-    const meta = note.updatedAt
-      ? `Criada em ${formatFullDate(note.date)} • Editada em ${formatFullDate(note.updatedAt)}`
-      : `Criada em ${formatFullDate(note.date)}`
+    const createdAt = formatShortDate(note.date)
     const contentLines: string[] = doc.splitTextToSize(note.content, maxWidth)
 
     if (y + titleLines.length * 6 + 12 > pageHeight - marginBottom) {
@@ -129,7 +109,7 @@ export async function exportNotesAsPdf(notes: Note[], baseFilename?: string) {
     }
 
     doc.setFont('helvetica', 'bold')
-    doc.setFontSize(12)
+    doc.setFontSize(isSingleNote ? 16 : 12)
     doc.setTextColor(15, 23, 42)
     for (const line of titleLines) {
       if (y > pageHeight - marginBottom) {
@@ -137,17 +117,24 @@ export async function exportNotesAsPdf(notes: Note[], baseFilename?: string) {
         y = marginTop
       }
       doc.text(line, marginX, y)
-      y += 5.5
+      y += isSingleNote ? 7 : 5.5
     }
 
     doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8.5)
+    doc.setFontSize(9)
     doc.setTextColor(100, 116, 139)
-    doc.text(meta, marginX, y)
-    y += 5
+    doc.text(createdAt, marginX, y)
+    y += isSingleNote ? 6 : 5
+
+    if (isSingleNote) {
+      doc.setDrawColor(203, 213, 225)
+      doc.setLineWidth(0.3)
+      doc.line(marginX, y, pageWidth - marginX, y)
+      y += 7
+    }
 
     doc.setFont('helvetica', 'normal')
-    doc.setFontSize(10)
+    doc.setFontSize(10.5)
     doc.setTextColor(51, 65, 85)
     for (const line of contentLines) {
       if (y > pageHeight - marginBottom) {
@@ -155,7 +142,7 @@ export async function exportNotesAsPdf(notes: Note[], baseFilename?: string) {
         y = marginTop
       }
       doc.text(line, marginX, y)
-      y += 5
+      y += 5.5
     }
 
     y += 3
@@ -173,17 +160,19 @@ export async function exportNotesAsPdf(notes: Note[], baseFilename?: string) {
   })
 
   const totalPages = doc.getNumberOfPages()
-  for (let page = 1; page <= totalPages; page++) {
-    doc.setPage(page)
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8)
-    doc.setTextColor(148, 163, 184)
-    doc.text(
-      `Página ${page} de ${totalPages}`,
-      pageWidth - marginX,
-      pageHeight - 8,
-      { align: 'right' },
-    )
+  if (totalPages > 1) {
+    for (let page = 1; page <= totalPages; page++) {
+      doc.setPage(page)
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(8)
+      doc.setTextColor(148, 163, 184)
+      doc.text(
+        `Página ${page} de ${totalPages}`,
+        pageWidth - marginX,
+        pageHeight - 8,
+        { align: 'right' },
+      )
+    }
   }
 
   doc.save(`${baseFilename ?? `listagem-${getDateStamp()}`}.pdf`)
@@ -196,8 +185,7 @@ export async function exportNotesAsExcel(notes: Note[], baseFilename?: string) {
     'Nº': index + 1,
     Título: normalizeNoteTitle(note.title) || 'Sem título',
     Conteúdo: note.content,
-    'Criada em': formatFullDate(note.date),
-    'Editada em': note.updatedAt ? formatFullDate(note.updatedAt) : '',
+    Data: formatShortDate(note.date),
   }))
 
   const worksheet = XLSX.utils.json_to_sheet(rows)
@@ -205,8 +193,7 @@ export async function exportNotesAsExcel(notes: Note[], baseFilename?: string) {
     { wch: 6 },
     { wch: 28 },
     { wch: 56 },
-    { wch: 28 },
-    { wch: 28 },
+    { wch: 14 },
   ]
 
   const workbook = XLSX.utils.book_new()
