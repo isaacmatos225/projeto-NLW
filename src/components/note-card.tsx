@@ -1,7 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { Note } from '../types/note'
-import { formatFullDate, formatRelativeDate } from '../utils/date'
+import { formatFullDate, formatRelativeDate, formatShortDate } from '../utils/date'
 import { capitalizeFirstLetter, normalizeNoteTitle } from '../utils/title'
 import { NoteDialogShell } from './note-dialog-shell'
 
@@ -114,25 +114,22 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
   }
 
   const relativeDate = formatRelativeDate(note.date)
+  const shortDate = formatShortDate(note.date)
   const fullDate = formatFullDate(note.date)
-  const fullUpdatedDate = note.updatedAt ? formatFullDate(note.updatedAt) : null
   const displayTitle = normalizedTitle || 'Sem título'
 
   return (
     <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <Dialog.Trigger className="rounded-md text-left flex flex-col bg-slate-800 p-5 gap-2 overflow-hidden relative outline-none hover:ring-2 hover:ring-slate-600 focus-visible:ring-2 focus-visible:ring-lime-400">
-        <div className="flex shrink-0 items-center justify-between gap-2 w-full">
-          <span
-            className="text-[0.825rem] font-medium text-slate-400"
-            title={fullUpdatedDate ? `Criada em ${fullDate} • Editada em ${fullUpdatedDate}` : fullDate}
-          >
-            {relativeDate}
+        <div
+          className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.825rem] font-medium text-slate-400 w-full"
+          title={`Criada em ${fullDate}`}
+        >
+          <span>{relativeDate}</span>
+          <span aria-hidden="true" className="text-slate-600">
+            •
           </span>
-          {note.updatedAt && (
-            <span className="text-[0.75625rem] font-medium text-slate-500">
-              editada
-            </span>
-          )}
+          <span>{shortDate}</span>
         </div>
 
         <span
@@ -221,8 +218,7 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
                     {displayTitle}
                   </Dialog.Title>
                   <p className="text-xs text-slate-400">
-                    {relativeDate} • {fullDate}
-                    {fullUpdatedDate ? ` • Editada em ${fullUpdatedDate}` : ''}
+                    {relativeDate} • {shortDate}
                   </p>
                 </div>
 

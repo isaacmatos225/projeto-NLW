@@ -8,7 +8,7 @@ Aplicação web de notas rápidas criada durante o NLW Expert, com suporte a cri
 
 - Criar notas com título opcional pelo botão flutuante **`+`** (que abre as opções **Texto** e **Áudio**).
 - Digitar texto (`Ctrl/Cmd + Enter` para salvar) ou gravar áudio com transcrição em tempo real (`pt-BR`), inclusive retomando a gravação sem apagar o texto já digitado.
-- Editar título e conteúdo, e copiar notas existentes diretamente no modal, exibindo data relativa e data/hora completa.
+- Editar título e conteúdo, e copiar notas existentes diretamente no modal, exibindo data relativa e data de criação.
 - Buscar notas por título ou conteúdo instantaneamente, ignorando acentos e maiúsculas/minúsculas, com contador de resultados, atalho `Esc` e botão para limpar a busca.
 - Apagar notas com **multi-desfazer** (desfazer uma por uma ou todas), barra de contagem regressiva, pausa ao passar o mouse/focar e gerenciamento de foco por teclado.
 - Salvamento automático no `localStorage` com validação contra dados corrompidos, deduplicação de IDs, aviso visível em caso de erro de armazenamento e sincronização entre abas.
