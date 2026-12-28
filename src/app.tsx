@@ -21,6 +21,7 @@ import {
   saveNotesToStorage,
 } from './utils/notes-storage'
 import { matchesNoteSearch, normalizeSearchText } from './utils/search'
+import { normalizeNoteTitle } from './utils/title'
 
 interface DeletedNoteState {
   note: Note
@@ -103,9 +104,10 @@ export function App() {
   }, [])
 
   function onNoteCreated(content: string, title?: string) {
+    const normalizedTitle = normalizeNoteTitle(title)
     const newNote: Note = {
       id: createNoteId(),
-      ...(title ? { title } : {}),
+      ...(normalizedTitle ? { title: normalizedTitle } : {}),
       date: new Date(),
       content,
     }
@@ -114,6 +116,7 @@ export function App() {
   }
 
   function onNoteUpdated(id: string, content: string, title?: string) {
+    const normalizedTitle = normalizeNoteTitle(title)
     setNotes((prevNotes) =>
       prevNotes.map((note) => {
         if (note.id !== id) return note
@@ -122,7 +125,7 @@ export function App() {
         delete rest.title
         return {
           ...rest,
-          ...(title ? { title } : {}),
+          ...(normalizedTitle ? { title: normalizedTitle } : {}),
           content,
           updatedAt: new Date(),
         }

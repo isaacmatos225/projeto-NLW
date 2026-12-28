@@ -1,4 +1,5 @@
 import { Note } from '../types/note'
+import { normalizeNoteTitle } from './title'
 
 export const NOTES_STORAGE_KEY = 'notes'
 
@@ -55,12 +56,12 @@ export function parseNotes(raw: string): Note[] {
       continue
     }
 
-    const trimmedTitle = item.title?.trim()
+    const normalizedTitle = normalizeNoteTitle(item.title)
 
     seenIds.add(item.id)
     validNotes.push({
       id: item.id,
-      ...(trimmedTitle ? { title: trimmedTitle } : {}),
+      ...(normalizedTitle ? { title: normalizedTitle } : {}),
       content: item.content,
       date: new Date(item.date),
       ...(item.updatedAt !== undefined

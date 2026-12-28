@@ -10,6 +10,7 @@ import {
   useState,
 } from 'react'
 import { NoteDialogShell } from './note-dialog-shell'
+import { capitalizeFirstLetter, normalizeNoteTitle } from '../utils/title'
 
 export interface NewNoteCardHandle {
   openTextEditor: () => void
@@ -117,11 +118,11 @@ export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
       const trimmedContent = content.trim()
       if (trimmedContent === '') return
 
-      const trimmedTitle = title.trim()
+      const normalizedTitle = normalizeNoteTitle(title)
 
       cleanupRecognition()
       setIsRecording(false)
-      onNoteCreated(trimmedContent, trimmedTitle || undefined)
+      onNoteCreated(trimmedContent, normalizedTitle)
       setOpen(false)
       setTitle('')
       setContent('')
@@ -315,8 +316,10 @@ export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
                 <>
                   <input
                     type="text"
+                    autoCapitalize="sentences"
                     value={title}
                     onChange={handleTitleChanged}
+                    onBlur={() => setTitle((prev) => capitalizeFirstLetter(prev))}
                     onKeyDown={handleTitleKeyDown}
                     placeholder="Título (opcional)"
                     aria-label="Título da nota"

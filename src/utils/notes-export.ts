@@ -1,6 +1,7 @@
 import { Note } from '../types/note'
 import { formatFullDate } from './date'
 import { serializeNotesForExport } from './notes-storage'
+import { normalizeNoteTitle } from './title'
 
 function getDateStamp(): string {
   return new Date().toISOString().slice(0, 10)
@@ -27,7 +28,7 @@ export function serializeNotesAsList(notes: Note[]): string {
   ].join('\n')
 
   const items = notes.map((note, index) => {
-    const title = note.title || 'Sem título'
+    const title = normalizeNoteTitle(note.title) || 'Sem título'
     const lines = [
       `${index + 1}. ${title}`,
       `   Data: ${formatFullDate(note.date)}`,
@@ -95,7 +96,7 @@ export async function exportNotesAsPdf(notes: Note[]) {
   y += 8
 
   notes.forEach((note, index) => {
-    const title = `${index + 1}. ${note.title || 'Sem título'}`
+    const title = `${index + 1}. ${normalizeNoteTitle(note.title) || 'Sem título'}`
     const titleLines: string[] = doc.splitTextToSize(title, maxWidth)
     const meta = note.updatedAt
       ? `Criada em ${formatFullDate(note.date)} • Editada em ${formatFullDate(note.updatedAt)}`
@@ -173,7 +174,7 @@ export async function exportNotesAsExcel(notes: Note[]) {
 
   const rows = notes.map((note, index) => ({
     'Nº': index + 1,
-    Título: note.title || 'Sem título',
+    Título: normalizeNoteTitle(note.title) || 'Sem título',
     Conteúdo: note.content,
     'Criada em': formatFullDate(note.date),
     'Editada em': note.updatedAt ? formatFullDate(note.updatedAt) : '',

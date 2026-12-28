@@ -2,6 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { Note } from '../types/note'
 import { formatFullDate, formatRelativeDate } from '../utils/date'
+import { capitalizeFirstLetter, normalizeNoteTitle } from '../utils/title'
 import { NoteDialogShell } from './note-dialog-shell'
 
 interface NoteCardProps {
@@ -59,11 +60,11 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
     const trimmedContent = draftContent.trim()
     if (trimmedContent === '') return
 
-    const trimmedTitle = draftTitle.trim()
-    const previousTitle = note.title ?? ''
+    const normalizedTitle = normalizeNoteTitle(draftTitle)
+    const previousTitle = normalizeNoteTitle(note.title)
 
-    if (trimmedContent !== note.content || trimmedTitle !== previousTitle) {
-      onNoteUpdated(note.id, trimmedContent, trimmedTitle || undefined)
+    if (trimmedContent !== note.content || normalizedTitle !== previousTitle) {
+      onNoteUpdated(note.id, trimmedContent, normalizedTitle)
     }
 
     setIsEditing(false)
@@ -90,9 +91,11 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
     }
   }
 
+  const normalizedTitle = normalizeNoteTitle(note.title)
+
   async function handleCopy() {
-    const textToCopy = note.title
-      ? `${note.title}\n\n${note.content}`
+    const textToCopy = normalizedTitle
+      ? `${normalizedTitle}\n\n${note.content}`
       : note.content
 
     try {
@@ -113,7 +116,7 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
   const relativeDate = formatRelativeDate(note.date)
   const fullDate = formatFullDate(note.date)
   const fullUpdatedDate = note.updatedAt ? formatFullDate(note.updatedAt) : null
-  const displayTitle = note.title || 'Sem título'
+  const displayTitle = normalizedTitle || 'Sem título'
 
   return (
     <Dialog.Root open={open} onOpenChange={handleOpenChange}>
@@ -134,7 +137,7 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
 
         <span
           className={`shrink-0 block truncate text-[1.1rem] font-semibold leading-snug w-full ${
-            note.title ? 'text-slate-100' : 'text-slate-400/80 italic font-medium'
+            normalizedTitle ? 'text-slate-100' : 'text-slate-400/80 italic font-medium'
           }`}
         >
           {displayTitle}
@@ -183,8 +186,10 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
 
               <input
                 type="text"
+                autoCapitalize="sentences"
                 value={draftTitle}
                 onChange={(event) => setDraftTitle(event.target.value)}
+                onBlur={() => setDraftTitle((prev) => capitalizeFirstLetter(prev))}
                 onKeyDown={handleTitleKeyDown}
                 placeholder="Título (opcional)"
                 aria-label="Título da nota"
@@ -210,7 +215,7 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
                 <div className="min-w-0 flex-1 space-y-0.5">
                   <Dialog.Title
                     className={`text-lg font-semibold leading-snug break-words ${
-                      note.title ? 'text-slate-100' : 'text-slate-300 italic font-medium'
+                      normalizedTitle ? 'text-slate-100' : 'text-slate-300 italic font-medium'
                     }`}
                   >
                     {displayTitle}
