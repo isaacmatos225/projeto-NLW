@@ -118,7 +118,7 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
   return (
     <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <Dialog.Trigger className="rounded-md text-left flex flex-col bg-slate-800 p-5 gap-2 overflow-hidden relative outline-none hover:ring-2 hover:ring-slate-600 focus-visible:ring-2 focus-visible:ring-lime-400">
-        <div className="flex items-center justify-between gap-2 w-full">
+        <div className="flex shrink-0 items-center justify-between gap-2 w-full">
           <span
             className="text-[0.825rem] font-medium text-slate-400"
             title={fullUpdatedDate ? `Criada em ${fullDate} • Editada em ${fullUpdatedDate}` : fullDate}
@@ -133,14 +133,14 @@ export function NoteCard({ note, onNoteUpdated, onNoteDeleted }: NoteCardProps) 
         </div>
 
         <span
-          className={`text-[1.1rem] font-semibold leading-snug line-clamp-1 w-full ${
+          className={`shrink-0 block truncate text-[1.1rem] font-semibold leading-snug w-full ${
             note.title ? 'text-slate-100' : 'text-slate-400/80 italic font-medium'
           }`}
         >
           {displayTitle}
         </span>
 
-        <p className="text-[0.9625rem] leading-[1.65rem] text-slate-400 whitespace-pre-wrap break-words">
+        <p className="flex-1 min-h-0 overflow-hidden text-[0.9625rem] leading-[1.65rem] text-slate-400 whitespace-pre-wrap break-words w-full">
           {note.content}
         </p>
 
