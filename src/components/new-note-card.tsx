@@ -10,6 +10,7 @@ import {
   useState,
 } from 'react'
 import { NoteDialogShell } from './note-dialog-shell'
+import { MAX_CONTENT_LENGTH, MAX_TITLE_LENGTH } from '../utils/notes-storage'
 import { capitalizeFirstLetter, normalizeNoteTitle } from '../utils/title'
 
 export interface NewNoteCardHandle {
@@ -323,7 +324,7 @@ export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
                     onKeyDown={handleTitleKeyDown}
                     placeholder="Título (opcional)"
                     aria-label="Título da nota"
-                    maxLength={120}
+                    maxLength={MAX_TITLE_LENGTH}
                     className="shrink-0 w-full border-b border-slate-600/80 bg-transparent pb-2 text-base font-semibold text-slate-100 placeholder:text-slate-400 outline-none focus:border-lime-400"
                   />
 
@@ -333,6 +334,7 @@ export const NewNoteCard = forwardRef<NewNoteCardHandle, NewNoteCardProps>(
                     value={content}
                     onChange={handleContentChanged}
                     onKeyDown={handleTextareaKeyDown}
+                    maxLength={MAX_CONTENT_LENGTH}
                     className="flex-1 min-h-0 overflow-y-auto text-base sm:text-sm leading-6 text-slate-200 placeholder:text-slate-400 bg-transparent resize-none outline-none"
                     placeholder="Escreva sua nota aqui..."
                   />

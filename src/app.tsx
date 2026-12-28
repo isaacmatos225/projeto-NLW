@@ -13,6 +13,7 @@ import {
   exportNotesAsPdf,
 } from './utils/notes-export'
 import {
+  MAX_IMPORT_FILE_SIZE_BYTES,
   NOTES_STORAGE_KEY,
   createNoteId,
   loadNotesFromStorage,
@@ -266,6 +267,16 @@ export function App() {
     event.target.value = ''
     if (!file) return
 
+    if (!file.name.toLocaleLowerCase('pt-BR').endsWith('.json')) {
+      showFeedback('Selecione apenas arquivos de backup com extensão .json.', true)
+      return
+    }
+
+    if (file.size > MAX_IMPORT_FILE_SIZE_BYTES) {
+      showFeedback('Arquivo muito grande. O limite para importação é 2 MB.', true)
+      return
+    }
+
     try {
       const raw = await file.text()
       const imported = parseNotes(raw)
@@ -275,14 +286,18 @@ export function App() {
         return
       }
 
-      const { notes: mergedNotes, addedCount } = mergeImportedNotes(
-        notesRef.current,
-        imported,
-      )
+      const { notes: mergedNotes, addedCount, limitReached } =
+        mergeImportedNotes(notesRef.current, imported)
 
       setNotes(mergedNotes)
-      if (addedCount === 0) {
+      if (addedCount === 0 && limitReached) {
+        showFeedback('Limite máximo de notas atingido. Apague algumas antes de importar.', true)
+      } else if (addedCount === 0) {
         showFeedback('Todas as notas do arquivo já estavam salvas.')
+      } else if (limitReached) {
+        showFeedback(
+          `${addedCount} nota(s) importada(s). Algumas ficaram de fora por atingir o limite máximo.`,
+        )
       } else {
         showFeedback(
           addedCount === 1

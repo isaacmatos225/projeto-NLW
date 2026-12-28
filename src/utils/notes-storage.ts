@@ -2,6 +2,12 @@ import { Note } from '../types/note'
 import { normalizeNoteTitle } from './title'
 
 export const NOTES_STORAGE_KEY = 'notes'
+export const MAX_IMPORT_FILE_SIZE_BYTES = 2 * 1024 * 1024 // 2 MB
+export const MAX_NOTES_COUNT = 2000
+export const MAX_TITLE_LENGTH = 120
+export const MAX_CONTENT_LENGTH = 50000
+const MAX_ID_LENGTH = 100
+const FORBIDDEN_IDS = new Set(['__proto__', 'constructor', 'prototype'])
 
 interface StoredNote {
   id: string
@@ -18,30 +24,47 @@ function isValidDateValue(value: unknown): value is string | number {
   )
 }
 
+function isValidNoteId(value: unknown): value is string {
+  if (typeof value !== 'string') return false
+  const trimmed = value.trim()
+  return (
+    trimmed !== '' &&
+    trimmed.length <= MAX_ID_LENGTH &&
+    !FORBIDDEN_IDS.has(trimmed) &&
+    !/[\u0000-\u001F\u007F]/.test(trimmed)
+  )
+}
+
 function isStoredNote(value: unknown): value is StoredNote {
-  if (typeof value !== 'object' || value === null) {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return false
   }
 
   const candidate = value as Record<string, unknown>
 
   const hasValidTitle =
-    candidate.title === undefined || typeof candidate.title === 'string'
+    candidate.title === undefined ||
+    (typeof candidate.title === 'string' &&
+      candidate.title.length <= MAX_TITLE_LENGTH * 2)
   const hasValidUpdatedAt =
     candidate.updatedAt === undefined || isValidDateValue(candidate.updatedAt)
 
   return (
-    typeof candidate.id === 'string' &&
-    candidate.id.trim() !== '' &&
+    isValidNoteId(candidate.id) &&
     hasValidTitle &&
     typeof candidate.content === 'string' &&
     candidate.content.trim() !== '' &&
+    candidate.content.length <= MAX_CONTENT_LENGTH &&
     isValidDateValue(candidate.date) &&
     hasValidUpdatedAt
   )
 }
 
 export function parseNotes(raw: string): Note[] {
+  if (raw.length > MAX_IMPORT_FILE_SIZE_BYTES) {
+    throw new Error('O arquivo excede o tamanho máximo permitido.')
+  }
+
   const parsed: unknown = JSON.parse(raw)
 
   if (!Array.isArray(parsed)) {
@@ -52,15 +75,26 @@ export function parseNotes(raw: string): Note[] {
   const validNotes: Note[] = []
 
   for (const item of parsed) {
-    if (!isStoredNote(item) || seenIds.has(item.id)) {
+    if (validNotes.length >= MAX_NOTES_COUNT) {
+      break
+    }
+
+    if (!isStoredNote(item)) {
       continue
     }
 
-    const normalizedTitle = normalizeNoteTitle(item.title)
+    const id = item.id.trim()
+    if (seenIds.has(id)) {
+      continue
+    }
 
-    seenIds.add(item.id)
+    const normalizedTitle = normalizeNoteTitle(
+      item.title?.slice(0, MAX_TITLE_LENGTH),
+    )
+
+    seenIds.add(id)
     validNotes.push({
-      id: item.id,
+      id,
       ...(normalizedTitle ? { title: normalizedTitle } : {}),
       content: item.content,
       date: new Date(item.date),
@@ -114,23 +148,42 @@ export function serializeNotesForExport(notes: Note[]): string {
 export function mergeImportedNotes(
   currentNotes: Note[],
   importedNotes: Note[],
-): { notes: Note[]; addedCount: number } {
+): { notes: Note[]; addedCount: number; limitReached: boolean } {
   const existingIds = new Set(currentNotes.map((note) => note.id))
-  const uniqueNewNotes = importedNotes.filter((note) => {
-    if (existingIds.has(note.id)) {
-      return false
+  const remainingSlots = Math.max(0, MAX_NOTES_COUNT - currentNotes.length)
+
+  if (remainingSlots === 0) {
+    return {
+      notes: currentNotes,
+      addedCount: 0,
+      limitReached: importedNotes.some((note) => !existingIds.has(note.id)),
     }
+  }
+
+  const uniqueNewNotes: Note[] = []
+  let limitReached = false
+
+  for (const note of importedNotes) {
+    if (existingIds.has(note.id)) {
+      continue
+    }
+
+    if (uniqueNewNotes.length >= remainingSlots) {
+      limitReached = true
+      break
+    }
+
     existingIds.add(note.id)
-    return true
-  })
+    uniqueNewNotes.push(note)
+  }
 
   if (uniqueNewNotes.length === 0) {
-    return { notes: currentNotes, addedCount: 0 }
+    return { notes: currentNotes, addedCount: 0, limitReached }
   }
 
   const merged = [...uniqueNewNotes, ...currentNotes].sort(
     (a, b) => b.date.getTime() - a.date.getTime(),
   )
 
-  return { notes: merged, addedCount: uniqueNewNotes.length }
+  return { notes: merged, addedCount: uniqueNewNotes.length, limitReached }
 }

@@ -24,7 +24,7 @@ Aplicação web de notas rápidas criada durante o NLW Expert, com suporte a cri
 - [Radix UI Dialog](https://www.radix-ui.com/primitives/docs/components/dialog)
 - [date-fns](https://date-fns.org/)
 - [jsPDF](https://github.com/parallax/jsPDF)
-- [SheetJS (xlsx)](https://sheetjs.com/)
+- [write-excel-file](https://gitlab.com/catamphetamine/write-excel-file)
 
 ## Como rodar localmente
 

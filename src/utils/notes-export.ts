@@ -3,8 +3,20 @@ import { formatShortDate } from './date'
 import { serializeNotesForExport } from './notes-storage'
 import { normalizeNoteTitle } from './title'
 
+const CONTROL_CHARS_REGEX = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g
+const FORMULA_INJECTION_REGEX = /^[\s]*[=+\-@\t\r\uFF1D\uFF0B\uFF0D\uFF20]/
+
 function getDateStamp(): string {
   return new Date().toISOString().slice(0, 10)
+}
+
+export function stripControlCharacters(text: string): string {
+  return text.replace(CONTROL_CHARS_REGEX, '')
+}
+
+export function sanitizeSpreadsheetCell(value: string): string {
+  const cleaned = stripControlCharacters(value)
+  return FORMULA_INJECTION_REGEX.test(cleaned) ? `'${cleaned}` : cleaned
 }
 
 export function buildSingleNoteFilename(note: Note): string {
@@ -30,19 +42,21 @@ function downloadBlob(blob: Blob, filename: string) {
   link.href = url
   link.download = filename
   link.click()
-  URL.revokeObjectURL(url)
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 export function serializeNotesAsList(notes: Note[]): string {
   if (notes.length === 1) {
     const note = notes[0]
-    const title = normalizeNoteTitle(note.title) || 'Sem título'
-    return `${title}\n${formatShortDate(note.date)}\n\n${note.content}\n`
+    const title = stripControlCharacters(normalizeNoteTitle(note.title) || 'Sem título')
+    const content = stripControlCharacters(note.content)
+    return `${title}\n${formatShortDate(note.date)}\n\n${content}\n`
   }
 
   const items = notes.map((note, index) => {
-    const title = normalizeNoteTitle(note.title) || 'Sem título'
-    const indentedContent = note.content
+    const title = stripControlCharacters(normalizeNoteTitle(note.title) || 'Sem título')
+    const content = stripControlCharacters(note.content)
+    const indentedContent = content
       .split('\n')
       .map((line) => `   ${line}`)
       .join('\n')
@@ -97,11 +111,14 @@ export async function exportNotesAsPdf(notes: Note[], baseFilename?: string) {
   }
 
   notes.forEach((note, index) => {
-    const noteTitle = normalizeNoteTitle(note.title) || 'Sem título'
+    const noteTitle = stripControlCharacters(
+      normalizeNoteTitle(note.title) || 'Sem título',
+    )
+    const noteContent = stripControlCharacters(note.content)
     const title = isSingleNote ? noteTitle : `${index + 1}. ${noteTitle}`
     const titleLines: string[] = doc.splitTextToSize(title, maxWidth)
     const createdAt = formatShortDate(note.date)
-    const contentLines: string[] = doc.splitTextToSize(note.content, maxWidth)
+    const contentLines: string[] = doc.splitTextToSize(noteContent, maxWidth)
 
     if (y + titleLines.length * 6 + 12 > pageHeight - marginBottom) {
       doc.addPage()
@@ -179,24 +196,40 @@ export async function exportNotesAsPdf(notes: Note[], baseFilename?: string) {
 }
 
 export async function exportNotesAsExcel(notes: Note[], baseFilename?: string) {
-  const XLSX = await import('xlsx')
+  const { default: writeXlsxFile } = await import('write-excel-file/browser')
 
-  const rows = notes.map((note, index) => ({
-    'Nº': index + 1,
-    Título: normalizeNoteTitle(note.title) || 'Sem título',
-    Conteúdo: note.content,
-    Data: formatShortDate(note.date),
-  }))
-
-  const worksheet = XLSX.utils.json_to_sheet(rows)
-  worksheet['!cols'] = [
-    { wch: 6 },
-    { wch: 28 },
-    { wch: 56 },
-    { wch: 14 },
+  const headerRow = [
+    { value: 'Nº', fontWeight: 'bold' as const },
+    { value: 'Título', fontWeight: 'bold' as const },
+    { value: 'Conteúdo', fontWeight: 'bold' as const },
+    { value: 'Data', fontWeight: 'bold' as const },
   ]
 
-  const workbook = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Listagem')
-  XLSX.writeFile(workbook, `${baseFilename ?? `listagem-${getDateStamp()}`}.xlsx`)
+  const dataRows = notes.map((note, index) => [
+    { type: Number, value: index + 1 },
+    {
+      type: String,
+      value: sanitizeSpreadsheetCell(normalizeNoteTitle(note.title) || 'Sem título'),
+      wrap: true,
+    },
+    {
+      type: String,
+      value: sanitizeSpreadsheetCell(note.content),
+      wrap: true,
+    },
+    {
+      type: String,
+      value: formatShortDate(note.date),
+    },
+  ])
+
+  await writeXlsxFile([headerRow, ...dataRows], {
+    sheet: 'Listagem',
+    columns: [
+      { width: 6 },
+      { width: 28 },
+      { width: 56 },
+      { width: 14 },
+    ],
+  }).toFile(`${baseFilename ?? `listagem-${getDateStamp()}`}.xlsx`)
 }
